@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-blueprint: #F6F8FC;
+  --color-movement: #2563EB;
+  --color-manipulator: #F97316;
+  --color-sensor: #7C3AED;
+  --color-logic: #D97706;
+  --color-teleop: #16A34A;
+}
+
+:root {
+  --pb-bg: #F6F8FC;
+  --pb-movement: #2563EB;
+  --pb-manipulator: #F97316;
+  --pb-sensor: #7C3AED;
+  --pb-logic: #D97706;
+  --pb-teleop: #16A34A;
+}
+
+.blueprint-grid {
+  background-color: var(--pb-bg);
+  background-image:
+    linear-gradient(to right, rgba(37, 99, 235, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 99, 235, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
