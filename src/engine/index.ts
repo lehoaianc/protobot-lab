@@ -1,6 +1,12 @@
 import type { EngineModuleManifest } from './types';
 
 export * from './types';
+export * from './errors';
+export * from './robotCatalog';
+export * from './interpreter';
+export * from './preFlightChecker';
+export * from './ftcJavaTranspiler';
+export * from './physics2D';
 
 export const ENGINE_MANIFEST: EngineModuleManifest = {
   pureTypeScript: true,
