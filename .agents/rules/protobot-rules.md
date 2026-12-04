@@ -6,8 +6,17 @@
 - **Default Language:** 100% English (`en`), with full EN/VI (`vi`) i18n support.
 - **Standard:** Flagship Computer Science portfolio repository — clean, modular, strongly typed, and well-tested.
 
-## 2. Design Style — Tactile STEM Studio
-- Bright **blueprint-white** canvas (`#F6F8FC`), crisp engineering grid lines, high-contrast ink typography, and tactile LEGO / Tinkercad-inspired hardware aesthetics.
+## 2. Design Style — Tactile STEM Studio (Locked Permanent System)
+- **Approved Theme Palette (Option B):**
+  - **Top Navigation Bar:** Rich Teal (`#0F766E`, `2px` bottom bevel `#115E59`) with crisp white icons/text and sunny yellow accents (`#FACC15` / `#FEF08A`).
+  - **Studio Canvas:** Warm cream dotted backdrop (`#F4EFE6`) with playful teal grid dots.
+  - **Claymorphic Panels:** Mint-tinted studio containers (`#E3F4F0`) with header strips (`#CCFBF1`), `20px` card radius, soft inner/outer clay shadows, and `2px` layered bottom-border push physics (`active:translate-y-[1px]`).
+  - **Code Editor Light/Dark Toggle:** Persistent `Sun` / `Moon` switcher supporting **Dark Mode** (`#163038` deep teal-slate well with glowing syntax tokens, default) and **Light Mode** (`#EDF4F6` soft mint-white well with 1px `#BFD6DC` border and high-contrast dark syntax tokens).
+- **Typography (Vietnamese-Safe Rounded Stack):** `Baloo 2` (display headings) + `Quicksand` & `Be Vietnam Pro` (`&subset=vietnamese`, UI/body) + `JetBrains Mono` (code IDE).
+- **Dynamic Category Borders & Accents:** Part selection cards, borders, outer glow, pastel icon boxes, and active tabs dynamically bind to the selected part's category color:
+  - **Movement / Drivetrain (Bánh xe):** Blue (`#2563EB`)
+  - **Manipulator / Gripper (Tay gắp):** Orange (`#F97316`)
+  - **Sensor (Cảm biến):** Violet (`#7C3AED`)
 - **Strictly forbidden:** Dark AI gradients, neon cyberpunk glows, or glassmorphic dark-mode defaults.
 
 ## 3. Fixed Color System

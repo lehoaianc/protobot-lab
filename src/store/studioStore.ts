@@ -4,6 +4,28 @@ import { DEFAULT_EDITOR_MODE, type EditorMode } from '../editor';
 import { DEFAULT_AUDIO_PREFERENCES } from '../utils';
 
 export type StudioWorkspace = 'cad' | 'arena';
+export type CodeEditorTheme = 'dark' | 'light';
+
+export const CODE_THEME_STORAGE_KEY = 'protobot-lab:code-theme:v1';
+
+function readInitialCodeTheme(): CodeEditorTheme {
+  if (typeof window === 'undefined') return 'dark';
+  try {
+    const saved = window.localStorage.getItem(CODE_THEME_STORAGE_KEY);
+    return saved === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function persistCodeTheme(theme: CodeEditorTheme): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CODE_THEME_STORAGE_KEY, theme);
+  } catch {
+    // Ignore storage quota or private-mode failures
+  }
+}
 
 export interface StudioState {
   locale: Locale;
@@ -11,12 +33,14 @@ export interface StudioState {
   visualFirstMode: boolean;
   activeWorkspace: StudioWorkspace;
   editorMode: EditorMode;
+  codeTheme: CodeEditorTheme;
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
   toggleSound: () => void;
   toggleVisualFirstMode: () => void;
   setActiveWorkspace: (workspace: StudioWorkspace) => void;
   setEditorMode: (mode: EditorMode) => void;
+  toggleCodeTheme: () => void;
 }
 
 export const useStudioStore = create<StudioState>((set) => ({
@@ -25,6 +49,7 @@ export const useStudioStore = create<StudioState>((set) => ({
   visualFirstMode: DEFAULT_AUDIO_PREFERENCES.visualFirstMode,
   activeWorkspace: 'cad',
   editorMode: DEFAULT_EDITOR_MODE,
+  codeTheme: readInitialCodeTheme(),
   setLocale: (locale) => set({ locale }),
   toggleLocale: () =>
     set((state) => ({ locale: state.locale === 'en' ? 'vi' : 'en' })),
@@ -33,4 +58,10 @@ export const useStudioStore = create<StudioState>((set) => ({
     set((state) => ({ visualFirstMode: !state.visualFirstMode })),
   setActiveWorkspace: (activeWorkspace) => set({ activeWorkspace }),
   setEditorMode: (editorMode) => set({ editorMode }),
+  toggleCodeTheme: () =>
+    set((state) => {
+      const next: CodeEditorTheme = state.codeTheme === 'dark' ? 'light' : 'dark';
+      persistCodeTheme(next);
+      return { codeTheme: next };
+    }),
 }));

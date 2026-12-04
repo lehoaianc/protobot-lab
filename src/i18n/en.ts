@@ -2,20 +2,20 @@ export const en = {
   app: {
     name: 'ProtoBot Lab',
     tagline: '3D-to-2D STEM Robotics & Python Studio',
-    phaseBadge: 'Phase 0 • Studio Foundation',
+    phaseBadge: 'MakeCode Arcade • Approved Direction',
   },
   nav: {
-    cad: '3D CAD Studio',
+    cad: '3D CAD',
     arena: '2D Arena',
     blocks: 'Blocks',
     python: 'Python',
   },
   accessibility: {
     soundOn: 'Sound On',
-    soundOff: 'Sound Muted',
-    visualFirstOn: 'Visual-First On',
-    visualFirstOff: 'Visual-First Off',
-    visualCueNotice: 'Visual-First Mode active — visual indicators replace audio cues.',
+    soundOff: 'Muted',
+    visualFirstOn: 'Visual-First',
+    visualFirstOff: 'Visual-First',
+    visualCueNotice: 'Visual-First active — pulse cues replace audio.',
     language: 'EN',
   },
   categories: {
@@ -33,6 +33,77 @@ export const en = {
     editor: 'Twin-Mode Blocks <-> Python Editor, Templates & Telemetry',
     i18n: 'Bilingual EN/VI Localization (English Default)',
     utils: 'Web Audio Synth SFX, URL Blueprint Encoder & Autosave',
+  },
+  showcase: {
+    title: 'Approved Studio Theme',
+    subtitle:
+      'Locked in Option B (MakeCode Arcade) — test EN/VI switching, Visual-First cues, dynamic category part cards, Python command blocks, and tactile 3D Run/Step controls.',
+    sectionPart: 'Robot Part Selector',
+    sectionCode: 'Python Command Blocks',
+    sectionSim: 'Simulation Controls',
+    codeThemeLight: 'Light editor',
+    codeThemeDark: 'Dark editor',
+    breadcrumbStudio: 'Studio',
+    breadcrumbProject: 'Starter Rover',
+    mountedHardware: 'Mounted Hardware',
+    ideFileName: 'main.py',
+    ideRuntime: 'ProtoBot Python VM',
+    liveSpecs: 'What it does',
+    installed: 'Mounted',
+    selectPart: 'Select',
+    run: 'Run',
+    pause: 'Pause',
+    step: 'Step',
+    reset: 'Reset',
+    speed: 'Speed',
+    tickLabel: 'Tick',
+    lineLabel: 'Line',
+    visualPulseLabel: 'Visual Cue',
+    activeCueExecuting: 'Executing',
+    activeCuePaused: 'Ready',
+    options: {
+      blueprint: {
+        badge: 'Option A',
+        name: 'SPIKE Cobalt',
+        subtitle: 'Vibrant Robotics Studio',
+        summary:
+          'Deep Cobalt Blue header (#1D4ED8), sky-blue blueprint grid (#E6F0FD), ice-blue panels (#F0F6FF), floating accent cards, emerald 3D Run button (#10B981), and slate-navy code well (#1E293B).',
+      },
+      toybox: {
+        badge: 'Approved',
+        name: 'MakeCode Arcade',
+        subtitle: 'Playful Teal & Warm Cream',
+        summary:
+          'Rich Teal header (#0F766E), warm cream canvas (#F4EFE6), mint toolbars (#E3F4F0), dynamic category-colored part cards, and deep teal-slate code well (#163038).',
+      },
+      cleanlab: {
+        badge: 'Option C',
+        name: 'Tinkercad Sky',
+        subtitle: 'Crisp Engineering Studio',
+        summary:
+          'Bright Indigo-Navy header (#253B80), drafting-blue gradient (#DCEBFF → #EEF6FF) with white CAD grid, cool mist panels (#E9EFF7), semantic borders, and light-tinted code well (#EEF2F9).',
+      },
+    },
+    parts: {
+      mecanum: {
+        tabLabel: 'Drivetrain',
+        name: 'Mecanum Wheels',
+        subtitle: 'Omnidirectional roller wheels',
+        specs: ['Strafes sideways without turning', 'Smooth 360° steering'],
+      },
+      claw: {
+        tabLabel: 'Gripper',
+        name: 'Servo Claw Gripper',
+        subtitle: 'Two-finger robotic hand',
+        specs: ['Grabs & lifts heavy objects', 'Opens and closes smoothly'],
+      },
+      lidar: {
+        tabLabel: 'Sensor',
+        name: 'Distance Sensor',
+        subtitle: 'Front laser rangefinder',
+        specs: ['Measures obstacle distance', 'Helps robot avoid walls'],
+      },
+    },
   },
 } as const;
 
@@ -71,5 +142,42 @@ export type TranslationDictionary = {
     editor: string;
     i18n: string;
     utils: string;
+  };
+  showcase: {
+    title: string;
+    subtitle: string;
+    sectionPart: string;
+    sectionCode: string;
+    sectionSim: string;
+    codeThemeLight: string;
+    codeThemeDark: string;
+    breadcrumbStudio: string;
+    breadcrumbProject: string;
+    mountedHardware: string;
+    ideFileName: string;
+    ideRuntime: string;
+    liveSpecs: string;
+    installed: string;
+    selectPart: string;
+    run: string;
+    pause: string;
+    step: string;
+    reset: string;
+    speed: string;
+    tickLabel: string;
+    lineLabel: string;
+    visualPulseLabel: string;
+    activeCueExecuting: string;
+    activeCuePaused: string;
+    options: {
+      blueprint: { badge: string; name: string; subtitle: string; summary: string };
+      toybox: { badge: string; name: string; subtitle: string; summary: string };
+      cleanlab: { badge: string; name: string; subtitle: string; summary: string };
+    };
+    parts: {
+      mecanum: { tabLabel: string; name: string; subtitle: string; specs: readonly string[] };
+      claw: { tabLabel: string; name: string; subtitle: string; specs: readonly string[] };
+      lidar: { tabLabel: string; name: string; subtitle: string; specs: readonly string[] };
+    };
   };
 };

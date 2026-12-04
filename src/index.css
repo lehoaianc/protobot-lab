@@ -1,16 +1,33 @@
 @import "tailwindcss";
+@config "../tailwind.config.ts";
 
 @theme {
+  --color-primary: #2563EB;
+  --color-secondary: #F59E0B;
   --color-blueprint: #F6F8FC;
   --color-movement: #2563EB;
   --color-manipulator: #F97316;
   --color-sensor: #7C3AED;
   --color-logic: #D97706;
   --color-teleop: #16A34A;
+  --font-display: "Baloo 2", "Quicksand", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-blueprint: "Plus Jakarta Sans", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-toybox: "Quicksand", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-studio: "Quicksand", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-lab: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --radius-studio: 20px;
+  --shadow-clay: 0 10px 25px -5px rgba(15, 118, 110, 0.14), inset 0 -2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-clay-sm: 0 4px 12px -2px rgba(15, 118, 110, 0.12), inset 0 -2px 4px rgba(15, 23, 42, 0.04);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 :root {
-  --pb-bg: #F6F8FC;
+  --pb-bg: #F4EFE6;
+  --pb-surface: #E3F4F0;
+  --pb-card: #FFFFFF;
+  --pb-ink: #0F172A;
+  --pb-muted: #475569;
   --pb-movement: #2563EB;
   --pb-manipulator: #F97316;
   --pb-sensor: #7C3AED;
@@ -18,10 +35,62 @@
   --pb-teleop: #16A34A;
 }
 
-.blueprint-grid {
-  background-color: var(--pb-bg);
-  background-image:
-    linear-gradient(to right, rgba(37, 99, 235, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(37, 99, 235, 0.06) 1px, transparent 1px);
-  background-size: 24px 24px;
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-blueprint {
+  font-family: var(--font-blueprint);
+}
+
+.font-toybox {
+  font-family: var(--font-toybox);
+}
+
+.font-studio {
+  font-family: var(--font-studio);
+}
+
+.font-lab {
+  font-family: var(--font-lab);
+}
+
+.font-code {
+  font-family: var(--font-code);
+}
+
+/* MakeCode Arcade Warm Cream Studio Canvas */
+.surface-makecode-arcade {
+  background-color: #F4EFE6;
+  background-image: radial-gradient(rgba(15, 118, 110, 0.14) 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+
+/* Claymorphism Soft-3D Studio Panel */
+.clay-card {
+  border-radius: var(--radius-studio);
+  box-shadow: var(--shadow-clay);
+}
+
+/* Tactile 2px bottom-border press physics */
+.tactile-push {
+  transition: transform 140ms var(--ease-bounce), box-shadow 180ms ease, filter 150ms ease, background-color 150ms ease;
+}
+
+.tactile-push:hover {
+  filter: brightness(1.03);
+}
+
+.tactile-push:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile-push,
+  .tactile-push:active,
+  .tactile-push:hover {
+    transition: none;
+    transform: none;
+    filter: none;
+  }
 }

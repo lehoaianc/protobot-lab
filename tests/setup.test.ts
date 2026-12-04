@@ -15,6 +15,7 @@ describe('ProtoBot Lab Phase 0 Foundation', () => {
       visualFirstMode: DEFAULT_AUDIO_PREFERENCES.visualFirstMode,
       activeWorkspace: 'cad',
       editorMode: DEFAULT_EDITOR_MODE,
+      codeTheme: 'dark',
     });
   });
 
@@ -55,12 +56,14 @@ describe('ProtoBot Lab Phase 0 Foundation', () => {
     expect(store.locale).toBe('en');
     expect(store.soundEnabled).toBe(true);
     expect(store.visualFirstMode).toBe(false);
+    expect(store.codeTheme).toBe('dark');
 
     store.toggleLocale();
     store.toggleSound();
     store.toggleVisualFirstMode();
     store.setActiveWorkspace('arena');
     store.setEditorMode('python');
+    store.toggleCodeTheme();
 
     const updated = useStudioStore.getState();
     expect(updated.locale).toBe('vi');
@@ -68,6 +71,7 @@ describe('ProtoBot Lab Phase 0 Foundation', () => {
     expect(updated.visualFirstMode).toBe(true);
     expect(updated.activeWorkspace).toBe('arena');
     expect(updated.editorMode).toBe('python');
+    expect(updated.codeTheme).toBe('light');
   });
 
   it('exposes valid default Arena and CAD configuration', () => {
