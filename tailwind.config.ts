@@ -5,7 +5,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Baloo 2', 'Quicksand', 'Be Vietnam Pro', 'sans-serif'],
+        display: ['Baloo 2', 'Plus Jakarta Sans', 'Quicksand', 'Be Vietnam Pro', 'sans-serif'],
+        heading: ['Plus Jakarta Sans', 'Quicksand', 'Be Vietnam Pro', 'sans-serif'],
         sans: ['Quicksand', 'Be Vietnam Pro', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
@@ -13,8 +14,13 @@ const config: Config = {
         primary: '#2563EB',
         secondary: '#F59E0B',
         accent: '#EC4899',
-        ink: '#0F172A',
-        mutedInk: '#475569',
+        ink: '#18181B',
+        mutedInk: '#52525B',
+        hwCanvas: '#F2F1EC',
+        hwPanel: '#FAF9F5',
+        hwWell: '#E5E3DB',
+        hwTeal: '#0D9488',
+        hwOrange: '#EA580C',
         studioTeal: '#0F766E',
         studioTealDark: '#115E59',
         studioCream: '#F4EFE6',

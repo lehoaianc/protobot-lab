@@ -1,5 +1,7 @@
 let sharedAudioContext: AudioContext | null = null;
 
+export type SynthCueKind = 'click' | 'step' | 'run' | 'snap' | 'preset';
+
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioCtx =
@@ -17,7 +19,7 @@ function getAudioContext(): AudioContext | null {
 }
 
 export function playSynthCue(
-  kind: 'click' | 'step' | 'run',
+  kind: SynthCueKind,
   enabled: boolean,
   visualFirstMode: boolean
 ): void {
@@ -26,10 +28,44 @@ export function playSynthCue(
   if (!ctx) return;
 
   const now = ctx.currentTime;
+
+  if (kind === 'snap') {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(780, now + 0.045);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.075);
+    return;
+  }
+
+  if (kind === 'preset') {
+    const notes = [523.25, 659.25];
+    notes.forEach((freq, index) => {
+      const start = now + index * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.05, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.075);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.08);
+    });
+    return;
+  }
+
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
 
-  const freqMap: Record<typeof kind, number> = {
+  const freqMap: Record<'click' | 'step' | 'run', number> = {
     click: 520,
     step: 660,
     run: 784,

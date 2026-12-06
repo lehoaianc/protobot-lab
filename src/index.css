@@ -10,7 +10,8 @@
   --color-sensor: #7C3AED;
   --color-logic: #D97706;
   --color-teleop: #16A34A;
-  --font-display: "Baloo 2", "Quicksand", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-display: "Baloo 2", "Plus Jakarta Sans", "Quicksand", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-heading: "Plus Jakarta Sans", "Quicksand", "Be Vietnam Pro", system-ui, sans-serif;
   --font-blueprint: "Plus Jakarta Sans", "Be Vietnam Pro", system-ui, sans-serif;
   --font-toybox: "Quicksand", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
   --font-studio: "Quicksand", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
@@ -20,6 +21,7 @@
   --shadow-clay: 0 10px 25px -5px rgba(15, 118, 110, 0.14), inset 0 -2px 6px rgba(15, 23, 42, 0.05);
   --shadow-clay-sm: 0 4px 12px -2px rgba(15, 118, 110, 0.12), inset 0 -2px 4px rgba(15, 23, 42, 0.04);
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-hardware: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
@@ -33,10 +35,35 @@
   --pb-sensor: #7C3AED;
   --pb-logic: #D97706;
   --pb-teleop: #16A34A;
+
+  /* Architectural Sage-Teal & Sand-Stone Harmony (DESIGN.md) */
+  --surface-canvas: #EAE6DC;
+  --surface-panel: #DDEBE7;
+  --surface-card: #F6FAF8;
+  --surface-well: #C6DBD5;
+  --border-teal: #A6C9C1;
+  --ink-primary: #132A27;
+  --ink-secondary: #3F5B56;
+  --ink-muted: #4E6B66;
+  --accent-teal: #0F766E;
+  --accent-orange: #EA580C;
+  --slot-chassis: #0F766E;
+  --slot-drivetrain: #2563EB;
+  --slot-manipulator: #EA580C;
+  --slot-sensor: #7C3AED;
+}
+
+::selection {
+  background-color: rgba(15, 118, 110, 0.18);
+  color: #0F172A;
 }
 
 .font-display {
   font-family: var(--font-display);
+}
+
+.font-heading {
+  font-family: var(--font-heading);
 }
 
 .font-blueprint {
@@ -85,10 +112,78 @@
   transform: translateY(1px);
 }
 
+/* Architectural Sage-Teal & Sand-Stone Surface Hierarchy (DESIGN.md) */
+.hw-canvas-bg {
+  background-color: #EAE6DC;
+}
+
+.hw-panel {
+  background-color: #DDEBE7;
+  border: 1.5px solid #A6C9C1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 2px 4px rgba(15, 118, 110, 0.06),
+    0 10px 24px -10px rgba(19, 42, 39, 0.12);
+}
+
+.hw-stage-backdrop {
+  background: linear-gradient(180deg, #CBE5F6 0%, #EAF2F5 48%, #E4EFEA 100%);
+}
+
+.hw-mini-stage {
+  background: radial-gradient(circle at 50% 35%, #F6FAF8 0%, #DCEAE6 100%);
+}
+
+.hw-well {
+  background-color: #C6DBD5;
+  border: 1px solid #A6C9C1;
+  box-shadow:
+    inset 0 2px 4px rgba(19, 42, 39, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.hw-keycap {
+  transition:
+    transform 120ms var(--ease-hardware),
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease;
+}
+
+.hw-keycap:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+.hw-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(24, 24, 27, 0.18) transparent;
+}
+
+.hw-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.hw-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hw-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(24, 24, 27, 0.18);
+  border-radius: 9999px;
+}
+
+.hw-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(24, 24, 27, 0.30);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tactile-push,
   .tactile-push:active,
-  .tactile-push:hover {
+  .tactile-push:hover,
+  .hw-keycap,
+  .hw-keycap:active {
     transition: none;
     transform: none;
     filter: none;

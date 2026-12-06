@@ -115,9 +115,9 @@ export const en = {
       precision_claw: 'Precision Claw',
       roller_intake: 'Roller Intake',
       dozer_plow: 'Dozer Plow',
-      ultrasonic: 'Ultrasonic Sensor',
-      color_optical: 'Color Optical Sensor',
-      dual_array: 'Dual Sensor Array',
+      ultrasonic: 'Distance Sensor',
+      color_optical: 'Color Sensor',
+      dual_array: 'Dual Sensor',
     },
     errors: {
       syntax: {
@@ -151,6 +151,136 @@ export const en = {
         wrongArgCount: '{api}() expects {expected} argument(s), got {received} (line {line}).',
         wrongArgType: '{api}() expects {expected}, got {actual} (line {line}).',
         undefinedVariable: 'Variable "{name}" may be used before assignment (line {line}).',
+      },
+    },
+  },
+  cad: {
+    title: '3D Robot Garage',
+    selectorTitle: 'Part Workbench',
+    resetBuild: 'Reset Build',
+    customBuild: 'Custom Build',
+    mounted: 'Mounted',
+    mount: 'Mount',
+    noneMounted: 'None',
+    noneManipulator: 'No Tool',
+    noneManipulatorSub: 'Lighter build with no front attachment',
+    noneSensor: 'No Sensor',
+    noneSensorSub: 'Clean front deck with no sensor mast',
+    copiedApi: 'Copied {api}()',
+    proLabel: 'Pro',
+    conLabel: 'Con',
+    partInfoLabel: 'Hardware trade-offs',
+    slots: {
+      chassis: 'Chassis',
+      drivetrain: 'Drivetrain',
+      manipulator: 'Manipulator',
+      sensor: 'Sensor',
+    },
+    camera: {
+      iso: 'ISO',
+      front: 'FRONT',
+      top: 'TOP',
+      side: 'SIDE',
+      reset: 'Reset View',
+      resetShort: 'RESET',
+      hint: 'Drag to orbit • Scroll to zoom',
+    },
+    summary: {
+      heading: 'Robot Telemetry',
+      speed: 'Speed',
+      strength: 'Strength',
+      toolLabel: 'Tool',
+      sensorLabel: 'Sensor',
+      unlockedApis: 'Unlocked Python APIs',
+      noApis: 'Mount parts to unlock Python commands',
+      passivePush: 'Passive Push Bonus',
+      speedTiers: {
+        fast: 'Fast',
+        balanced: 'Steady',
+        steady: 'Slow',
+      },
+      strengthTiers: {
+        heavy: 'Heavy',
+        armored: 'Solid',
+        agile: 'Light',
+      },
+      toolModes: {
+        precision_claw: 'Grab',
+        roller_intake: 'Intake',
+        dozer_plow: 'Push',
+      },
+      sensorModes: {
+        ultrasonic: 'Distance',
+        color_optical: 'Color',
+        dual_array: 'Dual Sensor',
+      },
+    },
+    visualSnapNotice: 'Snapped {part} into place',
+    visualResetNotice: 'Reset to base robot',
+    webglFallbackTitle: '3D Preview Unavailable',
+    webglFallbackBody:
+      'Your browser could not start WebGL. You can still configure robot parts on the right.',
+    arenaPlaceholder: {
+      badge: 'Phase 4 Preview',
+      title: '2D Simulation Arena',
+      body: 'Your 3D robot blueprint is saved and ready! In Phase 4, this arena will simulate your Python code with 2D physics, missions, and live sensor rays.',
+      backToCad: 'Back to 3D CAD',
+    },
+    partCards: {
+      scout_frame: {
+        subtitle: 'Compact, nimble frame built for quick turns',
+        pro: 'Agile, compact footprint',
+        con: 'Lower pushing force',
+      },
+      titan_frame: {
+        subtitle: 'Wide armored frame built for heavy pushing',
+        pro: 'High push stability',
+        con: 'Wider turning footprint',
+      },
+      grip_wheels: {
+        subtitle: 'Four high-grip rubber treaded wheels for fast drives',
+        pro: 'Fastest straight speed',
+        con: 'No sideways strafing',
+      },
+      mecanum_wheels: {
+        subtitle: 'Angled 45° rollers for sideways gliding and 360° turns',
+        pro: '4-way strafe agility',
+        con: 'Moderate top speed',
+      },
+      tank_treads: {
+        subtitle: 'Continuous caterpillar tracks with no-slip traction',
+        pro: 'No-slip heavy traction',
+        con: 'Slowest travel speed',
+      },
+      precision_claw: {
+        subtitle: 'Front dual-finger gripper with soft rubber pads',
+        pro: 'Precise object grabbing',
+        con: 'Holds one item at a time',
+      },
+      roller_intake: {
+        subtitle: 'Wide spinning drum with flexible intake paddles',
+        pro: 'Scoops multiple balls fast',
+        con: 'Cannot lift heavy blocks',
+      },
+      dozer_plow: {
+        subtitle: 'Wide angled pusher blade for clearing heavy obstacles',
+        pro: 'Boosts pushing power',
+        con: 'Cannot grab or carry',
+      },
+      ultrasonic: {
+        subtitle: 'Twin transducer eyes for measuring obstacle distance',
+        pro: 'Measures wall distance',
+        con: 'Cannot read floor colors',
+      },
+      color_optical: {
+        subtitle: 'Cantilevered optical sensor for detecting floor colors',
+        pro: 'Detects floor colors',
+        con: 'Cannot measure wall distance',
+      },
+      dual_array: {
+        subtitle: 'Distance eyes plus cantilevered floor color sensor',
+        pro: 'Distance + floor color',
+        con: 'Slightly heavier mast',
       },
     },
   },
@@ -276,6 +406,91 @@ export type TranslationDictionary = {
         wrongArgType: string;
         undefinedVariable: string;
       };
+    };
+  };
+  cad: {
+    title: string;
+    selectorTitle: string;
+    resetBuild: string;
+    customBuild: string;
+    mounted: string;
+    mount: string;
+    noneMounted: string;
+    noneManipulator: string;
+    noneManipulatorSub: string;
+    noneSensor: string;
+    noneSensorSub: string;
+    copiedApi: string;
+    proLabel: string;
+    conLabel: string;
+    partInfoLabel: string;
+    slots: {
+      chassis: string;
+      drivetrain: string;
+      manipulator: string;
+      sensor: string;
+    };
+    camera: {
+      iso: string;
+      front: string;
+      top: string;
+      side: string;
+      reset: string;
+      resetShort: string;
+      hint: string;
+    };
+    summary: {
+      heading: string;
+      speed: string;
+      strength: string;
+      toolLabel: string;
+      sensorLabel: string;
+      unlockedApis: string;
+      noApis: string;
+      passivePush: string;
+      speedTiers: {
+        fast: string;
+        balanced: string;
+        steady: string;
+      };
+      strengthTiers: {
+        heavy: string;
+        armored: string;
+        agile: string;
+      };
+      toolModes: {
+        precision_claw: string;
+        roller_intake: string;
+        dozer_plow: string;
+      };
+      sensorModes: {
+        ultrasonic: string;
+        color_optical: string;
+        dual_array: string;
+      };
+    };
+    visualSnapNotice: string;
+    visualResetNotice: string;
+    webglFallbackTitle: string;
+    webglFallbackBody: string;
+    arenaPlaceholder: {
+      badge: string;
+      title: string;
+      body: string;
+      backToCad: string;
+    };
+    partCards: {
+      scout_frame: { subtitle: string; pro: string; con: string };
+      titan_frame: { subtitle: string; pro: string; con: string };
+      grip_wheels: { subtitle: string; pro: string; con: string };
+      mecanum_wheels: { subtitle: string; pro: string; con: string };
+      tank_treads: { subtitle: string; pro: string; con: string };
+      precision_claw: { subtitle: string; pro: string; con: string };
+      roller_intake: { subtitle: string; pro: string; con: string };
+      dozer_plow: { subtitle: string; pro: string; con: string };
+      ultrasonic: { subtitle: string; pro: string; con: string };
+      color_optical: { subtitle: string; pro: string; con: string };
+      dual_array: { subtitle: string; pro: string; con: string };
     };
   };
 };

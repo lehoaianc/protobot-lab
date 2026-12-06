@@ -34,6 +34,8 @@ export interface StudioState {
   activeWorkspace: StudioWorkspace;
   editorMode: EditorMode;
   codeTheme: CodeEditorTheme;
+  visualCueSeq: number;
+  visualCueColor: string;
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
   toggleSound: () => void;
@@ -41,6 +43,7 @@ export interface StudioState {
   setActiveWorkspace: (workspace: StudioWorkspace) => void;
   setEditorMode: (mode: EditorMode) => void;
   toggleCodeTheme: () => void;
+  emitVisualCue: (color?: string) => void;
 }
 
 export const useStudioStore = create<StudioState>((set) => ({
@@ -50,6 +53,8 @@ export const useStudioStore = create<StudioState>((set) => ({
   activeWorkspace: 'cad',
   editorMode: DEFAULT_EDITOR_MODE,
   codeTheme: readInitialCodeTheme(),
+  visualCueSeq: 0,
+  visualCueColor: '#7C3AED',
   setLocale: (locale) => set({ locale }),
   toggleLocale: () =>
     set((state) => ({ locale: state.locale === 'en' ? 'vi' : 'en' })),
@@ -64,4 +69,9 @@ export const useStudioStore = create<StudioState>((set) => ({
       persistCodeTheme(next);
       return { codeTheme: next };
     }),
+  emitVisualCue: (color = '#7C3AED') =>
+    set((state) => ({
+      visualCueSeq: state.visualCueSeq + 1,
+      visualCueColor: color,
+    })),
 }));

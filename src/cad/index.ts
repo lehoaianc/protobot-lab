@@ -9,3 +9,16 @@ export const DEFAULT_CAD_CONFIG: CadViewportConfig = {
   showViewCube: true,
   backgroundColor: '#F6F8FC',
 } as const;
+
+export { CadViewport, type CameraPresetId } from './CadViewport';
+export { CadGarageWorkspace } from './CadGarageWorkspace';
+export { PartSelectorPanel } from './PartSelectorPanel';
+export { RobotSummaryStrip } from './RobotSummaryStrip';
+export { PartIcon } from './PartIcon';
+export { PartPreview3D, PART_PREVIEW_TRANSFORMS } from './PartPreview3D';
+export {
+  CHASSIS_ANCHORS,
+  CAD_COLORS,
+  computeColorSensorHeadOffset,
+  type ChassisAnchors,
+} from './parts/mountGeometry';
