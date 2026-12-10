@@ -8,5 +8,5 @@ export const DEFAULT_AUDIO_PREFERENCES: AudioPreferences = {
   visualFirstMode: false,
 } as const;
 
-export const AUTOSAVE_STORAGE_KEY = 'protobot-lab:blueprint:v1';
+export const AUTOSAVE_STORAGE_KEY = 'duducode-lab:blueprint:v1';
 export const URL_BLUEPRINT_PARAM = 'bot';

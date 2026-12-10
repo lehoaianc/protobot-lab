@@ -1,5 +1,5 @@
 /**
- * Recursive-descent parser: tokens -> AST for the ProtoBot Python subset.
+ * Recursive-descent parser: tokens -> AST for the DuduCode Lab Python subset.
  *
  * Grammar (simplified):
  *   program    := (NEWLINE | statement)* EOF
@@ -394,7 +394,7 @@ class Parser {
   }
 }
 
-/** Parses ProtoBot Python source into an AST. Throws `EngineError` on syntax errors. */
+/** Parses DuduCode Lab Python source into an AST. Throws `EngineError` on syntax errors. */
 export function parse(source: string): Program {
   return new Parser(tokenize(source)).parseProgram();
 }

@@ -1,4 +1,4 @@
-# ProtoBot Lab
+# DuduCode Lab
 
 Browser-based 3D CAD & 2D Robotics Simulation Platform built on Hardware–Software Co-Design.
 
@@ -6,7 +6,7 @@ Browser-based 3D CAD & 2D Robotics Simulation Platform built on Hardware–Softw
 
 ## Motivation
 
-Physical robotics kits (such as FIRST Tech Challenge hardware) cost hundreds to thousands of dollars per team, locking many students out of iterative mechanical prototyping and embedded control programming. **ProtoBot Lab** removes that hardware barrier by running the full design-code-simulate loop directly in the browser—forcing every line of control software to respect the physical capabilities, mass, traction, and sensor layout of the robot the student actually built.
+Physical robotics kits (such as FIRST Tech Challenge hardware) cost hundreds to thousands of dollars per team, locking many students out of iterative mechanical prototyping and embedded control programming. **DuduCode Lab** removes that hardware barrier by running the full design-code-simulate loop directly in the browser—forcing every line of control software to respect the physical capabilities, mass, traction, and sensor layout of the robot the student actually built.
 
 ---
 
@@ -32,7 +32,7 @@ The codebase strictly separates **pure TypeScript simulation/compiler subsystems
 - Simulates wall/obstacle collisions, heavy-crate push-power thresholds, Precision Claw & Roller Intake object handling, battery draw, 2D raycast ultrasonic sensing (`sensor.distance()`), floor color sampling (`sensor.color()`), ghost path waypoints, and telemetry—implementing `VmHost` for direct lockstep execution with `TickVM`.
 
 ### 5. FTC Java OpMode Transpiler (`src/engine/ftcJavaTranspiler.ts`)
-- Compiles the paired `RobotConfig` and ProtoBot Python AST into idiomatic FIRST Tech Challenge Java (`@Autonomous` `LinearOpMode` or `@TeleOp` `OpMode`, including keyboard-to-`gamepad1` mappings), bridging browser prototyping to competition robotics code.
+- Compiles the paired `RobotConfig` and DuduCode Lab Python AST into idiomatic FIRST Tech Challenge Java (`@Autonomous` `LinearOpMode` or `@TeleOp` `OpMode`, including keyboard-to-`gamepad1` mappings), bridging browser prototyping to competition robotics code.
 
 ---
 

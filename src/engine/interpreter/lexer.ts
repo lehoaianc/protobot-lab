@@ -1,5 +1,5 @@
 /**
- * Hand-written lexer for the ProtoBot Python subset.
+ * Hand-written lexer for the DuduCode Lab Python subset.
  * Produces Python-style INDENT / DEDENT / NEWLINE tokens with 1-based positions.
  */
 import { EngineError } from '../errors';

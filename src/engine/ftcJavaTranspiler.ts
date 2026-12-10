@@ -1,7 +1,7 @@
 /**
  * AST-to-FTC Java OpMode Generator.
  *
- * Compiles a RobotConfig + ProtoBot Python AST into clean, idiomatic FIRST
+ * Compiles a RobotConfig + DuduCode Lab Python AST into clean, idiomatic FIRST
  * Tech Challenge Java (`@Autonomous` `LinearOpMode` or `@TeleOp` `OpMode`).
  *
  * Pure TypeScript: no React, DOM or Three.js imports.
@@ -147,9 +147,9 @@ export function transpileToFtcJava(
   options: TranspileOptions = {},
 ): string {
   const mode = programMode(program);
-  const className = options.className ?? (mode === 'teleop' ? 'ProtoBotTeleOp' : 'ProtoBotAutonomous');
+  const className = options.className ?? (mode === 'teleop' ? 'DuduCodeTeleOp' : 'DuduCodeAutonomous');
   const opModeName = options.opModeName ?? className;
-  const group = options.group ?? 'ProtoBotLab';
+  const group = options.group ?? 'DuduCodeLab';
 
   const emitter = new JavaEmitter();
   const vars = new Map<string, JavaType>();

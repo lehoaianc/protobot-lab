@@ -45,7 +45,7 @@ export function StudioLayout() {
       {/* Sleek Deep Studio Teal Header (~60px) */}
       <header className="min-h-[60px] sticky top-0 z-30 bg-[#0F766E] text-white border-b-2 border-[#0B5B55] shadow-[0_2px_10px_-3px_rgba(15,118,110,0.35)]">
         <div className="max-w-[1680px] mx-auto px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          {/* Left: Amber-Gold ProtoBot Emblem + Crisp White Title */}
+          {/* Left: Amber-Gold DuduCode Emblem + Crisp White Title */}
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#FBBF24] text-[#0B5B55] border border-[#D97706] border-b-[3px] flex items-center justify-center shadow-xs shrink-0">
               <Cpu className="w-5 h-5" aria-hidden="true" />

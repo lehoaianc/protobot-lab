@@ -7,7 +7,7 @@ import { DEFAULT_LOCALE, en, getTranslations, vi } from '../src/i18n';
 import { useStudioStore } from '../src/store/studioStore';
 import { DEFAULT_AUDIO_PREFERENCES } from '../src/utils';
 
-describe('ProtoBot Lab Phase 0 Foundation', () => {
+describe('DuduCode Lab Phase 0 Foundation', () => {
   beforeEach(() => {
     useStudioStore.setState({
       locale: DEFAULT_LOCALE,
@@ -45,7 +45,7 @@ describe('ProtoBot Lab Phase 0 Foundation', () => {
 
   it('defaults i18n to English and keeps EN/VI key parity', () => {
     expect(DEFAULT_LOCALE).toBe('en');
-    expect(getTranslations().app.name).toBe('ProtoBot Lab');
+    expect(getTranslations().app.name).toBe('DuduCode Lab');
     expect(getTranslations('vi').accessibility.language).toBe('VI');
     expect(Object.keys(vi)).toEqual(Object.keys(en));
     expect(Object.keys(vi.categories)).toEqual(Object.keys(en.categories));

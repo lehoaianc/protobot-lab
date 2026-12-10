@@ -1,4 +1,4 @@
-/** AST for the ProtoBot Python subset. Every node carries its 1-based source position. */
+/** AST for the DuduCode Lab Python subset. Every node carries its 1-based source position. */
 
 export interface Position {
   readonly line: number;

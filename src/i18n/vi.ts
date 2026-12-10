@@ -2,7 +2,7 @@ import type { TranslationDictionary } from './en';
 
 export const vi: TranslationDictionary = {
   app: {
-    name: 'ProtoBot Lab',
+    name: 'DuduCode Lab',
     tagline: 'Phòng Lab Robotics 3D-sang-2D & Lập Trình Python',
     phaseBadge: 'MakeCode Arcade • Giao diện chính thức',
   },
@@ -49,7 +49,7 @@ export const vi: TranslationDictionary = {
     breadcrumbProject: 'Robot Khởi Đầu',
     mountedHardware: 'Linh kiện đã gắn',
     ideFileName: 'main.py',
-    ideRuntime: 'ProtoBot Python VM',
+    ideRuntime: 'DuduCode Python VM',
     liveSpecs: 'Công dụng',
     installed: 'Đã gắn',
     selectPart: 'Chọn',

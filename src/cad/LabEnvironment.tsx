@@ -64,7 +64,7 @@ function useWhiteboardTexture() {
     // Technical header bar
     ctx.fillStyle = '#0F766E';
     ctx.font = 'bold 14px monospace';
-    ctx.fillText('PROTOBOT LAB', 22, 30);
+    ctx.fillText('DUDUCODE LAB', 22, 30);
     ctx.fillStyle = '#475569';
     ctx.font = '600 10px monospace';
     ctx.fillText('CHASSIS // AUTONOMOUS PATHING REV-03', 148, 30);

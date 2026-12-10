@@ -6,7 +6,7 @@ import { DEFAULT_AUDIO_PREFERENCES } from '../utils';
 export type StudioWorkspace = 'cad' | 'arena';
 export type CodeEditorTheme = 'dark' | 'light';
 
-export const CODE_THEME_STORAGE_KEY = 'protobot-lab:code-theme:v1';
+export const CODE_THEME_STORAGE_KEY = 'duducode-lab:code-theme:v1';
 
 function readInitialCodeTheme(): CodeEditorTheme {
   if (typeof window === 'undefined') return 'dark';

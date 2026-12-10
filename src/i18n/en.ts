@@ -1,6 +1,6 @@
 export const en = {
   app: {
-    name: 'ProtoBot Lab',
+    name: 'DuduCode Lab',
     tagline: '3D-to-2D STEM Robotics & Python Studio',
     phaseBadge: 'MakeCode Arcade • Approved Direction',
   },
@@ -47,7 +47,7 @@ export const en = {
     breadcrumbProject: 'Starter Rover',
     mountedHardware: 'Mounted Hardware',
     ideFileName: 'main.py',
-    ideRuntime: 'ProtoBot Python VM',
+    ideRuntime: 'DuduCode Python VM',
     liveSpecs: 'What it does',
     installed: 'Mounted',
     selectPart: 'Select',

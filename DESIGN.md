@@ -1,4 +1,4 @@
-# ProtoBot Lab — Sunlit STEM Studio Design System (`DESIGN.md`)
+# DuduCode Lab — Sunlit STEM Studio Design System (`DESIGN.md`)
 
 ## 1. Aesthetic Direction
 
@@ -18,7 +18,7 @@
 
 | Tier | Surface Role | Hex / Value | Border & Lighting Treatment |
 |---|---|---|---|
-| **Header** | **Top Studio Navigation Bar** | `#0F766E` | Rich Deep Studio Teal with `2px` bottom bevel `#0B5B55`, crisp white typography, warm amber-gold (`#FBBF24`) ProtoBot emblem, recessed `#0B5B55` mode switch (`3D CAD` active `#F6FAF8` pill), and translucent-light `Sound` / `EN` toggles. |
+| **Header** | **Top Studio Navigation Bar** | `#0F766E` | Rich Deep Studio Teal with `2px` bottom bevel `#0B5B55`, crisp white typography, warm amber-gold (`#FBBF24`) DuduCode emblem, recessed `#0B5B55` mode switch (`3D CAD` active `#F6FAF8` pill), and translucent-light `Sound` / `EN` toggles. |
 | **Tier 1** | **Outer Page Canvas** | `#EAE6DC` | Flat warm neutral Sand-Stone (`#EAE6DC`) — low-glare backdrop matching the 3D viewport rounded corner-mask seamlessly. |
 | **Tier 2** | **The Main Panel Containers** | `#DDEBE7` | Architectural Sage-Teal containers (`Part Workbench`, bottom `RobotSummaryStrip`, camera overlays) framed by harmonized teal-slate borders (`1.5px solid #A6C9C1`), subtle ambient shadows, and `#CFE0DB` header bands. |
 | **Tier 2b** | **Part Cards & Recessed Wells** | `#F6FAF8` / `#C6DBD5` | Mist Ivory-White (`#F6FAF8`, `#C4DCD6` / `#B4D0C9` border) part cards, active pills, telemetry status chips & Python API chips; muted sage (`#C6DBD5` / `#CFE0DB` / `#E8F1EE`, `#A6C9C1` / `#B4D0C9` border) recessed progress tracks, API count badge, and inactive category tabs. |
