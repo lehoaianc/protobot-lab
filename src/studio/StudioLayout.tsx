@@ -8,7 +8,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { CadGarageWorkspace, PartIcon } from '../cad';
-import { PART_SLOTS } from '../engine';
+import { enabledSensorIds, PART_SLOTS, type PartId, type PartSlot } from '../engine';
 import { getTranslations } from '../i18n';
 import { SLOT_COLORS, useRobotStore } from '../store/robotStore';
 import { useStudioStore } from '../store/studioStore';
@@ -173,16 +173,43 @@ export function StudioLayout() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {PART_SLOTS.map((slot) => {
-                  const partId = config[slot];
+                {PART_SLOTS.map((slot: PartSlot) => {
                   const color = SLOT_COLORS[slot];
+                  let iconId: PartId | 'none' = 'none';
+                  let label = t.cad.noneMounted;
+
+                  if (slot === 'chassis') {
+                    iconId = config.chassis;
+                    label = t.engine.parts[config.chassis];
+                  } else if (slot === 'drivetrain') {
+                    iconId = config.drivetrain;
+                    label = t.engine.parts[config.drivetrain];
+                  } else if (slot === 'manipulator') {
+                    if (config.frontTool !== 'none' && config.topTool !== 'none') {
+                      iconId = config.frontTool;
+                      label = `${t.engine.parts[config.frontTool]} + ${t.engine.parts[config.topTool]}`;
+                    } else if (config.frontTool !== 'none') {
+                      iconId = config.frontTool;
+                      label = t.engine.parts[config.frontTool];
+                    } else if (config.topTool !== 'none') {
+                      iconId = config.topTool;
+                      label = t.engine.parts[config.topTool];
+                    }
+                  } else {
+                    const activeSensors = enabledSensorIds(config.sensors);
+                    if (activeSensors.length > 0) {
+                      iconId = activeSensors[0];
+                      label = activeSensors.map((id) => t.engine.parts[id]).join(', ');
+                    }
+                  }
+
                   return (
                     <div
                       key={slot}
                       className="rounded-xl bg-[#E8F1EE] border border-[#B4D0C9] p-3 flex flex-col items-center text-center gap-2"
                     >
                       <div className="w-12 h-12 rounded-lg bg-[#F6FAF8] border border-[#A6C9C1] flex items-center justify-center">
-                        <PartIcon partId={partId ?? 'none'} color={color} sizeClass="w-8 h-8" />
+                        <PartIcon partId={iconId} color={color} sizeClass="w-8 h-8" />
                       </div>
                       <div>
                         <span className="inline-flex items-center gap-1 font-code text-[11px] font-bold uppercase tracking-wider text-[#3F5B56]">
@@ -194,7 +221,7 @@ export function StudioLayout() {
                           {t.cad.slots[slot]}
                         </span>
                         <span className="block text-[13px] font-bold text-[#132A27] mt-0.5">
-                          {partId ? t.engine.parts[partId] : t.cad.noneMounted}
+                          {label}
                         </span>
                       </div>
                     </div>

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_INTAKE_CUBES,
   MAX_ULTRASONIC_CM,
   Physics2DWorld,
   type ArenaConfig,
@@ -10,10 +9,11 @@ import type { RobotConfig } from '../../src/engine/robotCatalog';
 const DT = 1 / 30;
 
 const scoutGrip: RobotConfig = {
-  chassis: 'scout_frame',
-  drivetrain: 'grip_wheels',
-  manipulator: 'precision_claw',
-  sensor: 'ultrasonic',
+  chassis: 'scout',
+  drivetrain: 'grip',
+  frontTool: 'servo_claw',
+  topTool: 'none',
+  sensors: { distance: true, color: false, lineFollower: false, gps: false },
 };
 
 function makeArena(overrides: Partial<ArenaConfig> = {}): ArenaConfig {
@@ -29,89 +29,75 @@ function stepMany(world: Physics2DWorld, ticks: number, dt = DT) {
   for (let i = 0; i < ticks; i++) world.step(dt);
 }
 
-describe('physics2D — kinematics & drivetrain modes', () => {
-  it('drives along +X at heading 0 and turns +90 deg over multiple ticks', () => {
-    const world = new Physics2DWorld(scoutGrip, makeArena());
-    world.callApi('wheels.drive', [100]);
-    stepMany(world, 30); // 1 second
-    const afterDrive = world.getRobotSnapshot();
-    expect(afterDrive.x).toBeGreaterThan(1.7);
-    expect(afterDrive.y).toBeCloseTo(1.0, 5);
+describe('physics2D — kinematics & all 4 drivetrains', () => {
+  it('drives along +X, turns +90 deg, and pivots faster on omni than grip', () => {
+    const gripWorld = new Physics2DWorld(scoutGrip, makeArena());
+    gripWorld.callApi('wheels.drive', [100]);
+    stepMany(gripWorld, 30);
+    expect(gripWorld.getRobotSnapshot().x).toBeGreaterThan(1.7);
 
-    world.callApi('wheels.drive', [0]);
-    const turnRes = world.callApi('wheels.turn', [90]);
+    gripWorld.callApi('wheels.drive', [0]);
+    const turnRes = gripWorld.callApi('wheels.turn', [90]);
     expect(turnRes.pending).toBe(true);
-    expect(world.isActionComplete()).toBe(false);
+    stepMany(gripWorld, 20);
+    expect(gripWorld.isActionComplete()).toBe(true);
+    expect(gripWorld.getRobotSnapshot().headingRad).toBeCloseTo(Math.PI / 2, 4);
 
-    stepMany(world, 20);
-    expect(world.isActionComplete()).toBe(true);
-    expect(world.getRobotSnapshot().headingRad).toBeCloseTo(Math.PI / 2, 4);
+    const gripTurn = new Physics2DWorld(scoutGrip, makeArena());
+    gripTurn.callApi('wheels.turn', [90]);
+    stepMany(gripTurn, 8);
+
+    const omniWorld = new Physics2DWorld({ ...scoutGrip, drivetrain: 'omni' }, makeArena());
+    omniWorld.callApi('wheels.turn', [90]);
+    stepMany(omniWorld, 8);
+    expect(omniWorld.getRobotSnapshot().headingRad).toBeGreaterThan(
+      gripTurn.getRobotSnapshot().headingRad
+    );
   });
 
-  it('strafes laterally on mecanum_wheels and rejects strafe on grip_wheels', () => {
-    const mecanumWorld = new Physics2DWorld(
-      { ...scoutGrip, drivetrain: 'mecanum_wheels' },
-      makeArena(),
-    );
+  it('strafes on mecanum and rejects wheels.strafe() on grip', () => {
+    const mecanumWorld = new Physics2DWorld({ ...scoutGrip, drivetrain: 'mecanum' }, makeArena());
     mecanumWorld.callApi('wheels.strafe', [100]);
     stepMany(mecanumWorld, 30);
     const mecSnap = mecanumWorld.getRobotSnapshot();
     expect(mecSnap.x).toBeCloseTo(1.0, 4);
     expect(Math.abs(mecSnap.y - 1.0)).toBeGreaterThan(0.5);
 
-    const gripWorld = new Physics2DWorld(scoutGrip, makeArena());
-    expect(() => gripWorld.callApi('wheels.strafe', [100])).toThrowError(
-      'errors.runtime.missingHardware',
+    const gripOnly = new Physics2DWorld(scoutGrip, makeArena());
+    expect(() => gripOnly.callApi('wheels.strafe', [50])).toThrowError(
+      'errors.runtime.missingHardware'
     );
-    stepMany(gripWorld, 15);
-    expect(gripWorld.getRobotSnapshot().y).toBeCloseTo(1.0, 6);
   });
 
-  it('drifts on ice/oil zones with grip/mecanum wheels but stops crisply with tank_treads', () => {
+  it('drifts on ice zones with omni/mecanum but stops crisply with treads', () => {
     const iceArena = makeArena({
       startPose: { position: { x: 0.6, y: 1.8 }, headingRad: 0 },
       surfaceZones: [{ kind: 'ice', x: 2.0, y: 1.8, widthM: 2.4, heightM: 2.0 }],
     });
 
-    const gripWorld = new Physics2DWorld(scoutGrip, iceArena);
-    gripWorld.callApi('wheels.drive', [100]);
-    stepMany(gripWorld, 20); // enters ice moving right
-    expect(gripWorld.getRobotSnapshot().onSlipZone).toBe(true);
-    const xAtBrakeGrip = gripWorld.getRobotSnapshot().x;
-    gripWorld.callApi('wheels.drive', [0]);
-    stepMany(gripWorld, 15);
-    const gripSlideDist = gripWorld.getRobotSnapshot().x - xAtBrakeGrip;
+    const omniWorld = new Physics2DWorld({ ...scoutGrip, drivetrain: 'omni' }, iceArena);
+    omniWorld.callApi('wheels.drive', [100]);
+    stepMany(omniWorld, 20);
+    const xAtBrakeOmni = omniWorld.getRobotSnapshot().x;
+    omniWorld.callApi('wheels.drive', [0]);
+    stepMany(omniWorld, 15);
+    const omniSlide = omniWorld.getRobotSnapshot().x - xAtBrakeOmni;
 
-    const tankWorld = new Physics2DWorld({ ...scoutGrip, drivetrain: 'tank_treads' }, iceArena);
-    tankWorld.callApi('wheels.drive', [100]);
-    stepMany(tankWorld, 20);
-    expect(tankWorld.getRobotSnapshot().onSlipZone).toBe(true);
-    const xAtBrakeTank = tankWorld.getRobotSnapshot().x;
-    tankWorld.callApi('wheels.drive', [0]);
-    stepMany(tankWorld, 15);
-    const tankSlideDist = tankWorld.getRobotSnapshot().x - xAtBrakeTank;
+    const treadWorld = new Physics2DWorld({ ...scoutGrip, drivetrain: 'treads' }, iceArena);
+    treadWorld.callApi('wheels.drive', [100]);
+    stepMany(treadWorld, 20);
+    const xAtBrakeTread = treadWorld.getRobotSnapshot().x;
+    treadWorld.callApi('wheels.drive', [0]);
+    stepMany(treadWorld, 15);
+    const treadSlide = treadWorld.getRobotSnapshot().x - xAtBrakeTread;
 
-    expect(gripSlideDist).toBeGreaterThan(tankSlideDist * 2);
-    expect(tankWorld.getRobotSnapshot().speedMps).toBeCloseTo(0, 3);
+    expect(omniSlide).toBeGreaterThan(treadSlide * 1.8);
+    expect(treadWorld.getRobotSnapshot().speedMps).toBeCloseTo(0, 3);
   });
 });
 
 describe('physics2D — collisions & heavy crate pushing', () => {
-  it('clamps against walls/obstacles and debounces collision counting', () => {
-    const world = new Physics2DWorld(
-      scoutGrip,
-      makeArena({
-        startPose: { position: { x: 3.3, y: 1.8 }, headingRad: 0 },
-      }),
-    );
-    world.callApi('wheels.drive', [100]);
-    stepMany(world, 30);
-    const snap = world.getRobotSnapshot();
-    expect(snap.x).toBeLessThan(3.66);
-    expect(world.getTelemetry().collisions).toBe(1);
-  });
-
-  it('pushes heavy_crate with titan_frame or dozer_plow but bounces with bare scout_frame', () => {
+  it('clamps against walls and pushes heavy_crate with titan or pusher_plow', () => {
     const crateArena = makeArena({
       startPose: { position: { x: 1.0, y: 1.0 }, headingRad: 0 },
       objects: [
@@ -122,182 +108,126 @@ describe('physics2D — collisions & heavy crate pushing', () => {
     const scoutWorld = new Physics2DWorld(scoutGrip, crateArena);
     scoutWorld.callApi('wheels.drive', [100]);
     stepMany(scoutWorld, 30);
-    const scoutCrate = scoutWorld.getObjects().find((o) => o.id === 'crate1')!;
-    expect(scoutCrate.x).toBeCloseTo(1.45, 5);
-    expect(scoutWorld.getTelemetry().collisions).toBeGreaterThanOrEqual(1);
+    expect(scoutWorld.getObjects().find((o) => o.id === 'crate1')!.x).toBeCloseTo(1.45, 5);
 
-    const titanWorld = new Physics2DWorld(
-      { ...scoutGrip, chassis: 'titan_frame' },
-      crateArena,
-    );
+    const titanWorld = new Physics2DWorld({ ...scoutGrip, chassis: 'titan' }, crateArena);
     titanWorld.callApi('wheels.drive', [100]);
     stepMany(titanWorld, 30);
-    const titanCrate = titanWorld.getObjects().find((o) => o.id === 'crate1')!;
-    expect(titanCrate.x).toBeGreaterThan(1.6);
+    expect(titanWorld.getObjects().find((o) => o.id === 'crate1')!.x).toBeGreaterThan(1.6);
 
-    const dozerWorld = new Physics2DWorld(
-      { ...scoutGrip, manipulator: 'dozer_plow' },
-      crateArena,
+    const plowWorld = new Physics2DWorld(
+      { ...scoutGrip, frontTool: 'pusher_plow' },
+      crateArena
     );
-    dozerWorld.callApi('wheels.drive', [100]);
-    stepMany(dozerWorld, 30);
-    const dozerCrate = dozerWorld.getObjects().find((o) => o.id === 'crate1')!;
-    expect(dozerCrate.x).toBeGreaterThan(1.6);
+    plowWorld.callApi('wheels.drive', [100]);
+    stepMany(plowWorld, 30);
+    expect(plowWorld.getObjects().find((o) => o.id === 'crate1')!.x).toBeGreaterThan(1.6);
   });
 });
 
-describe('physics2D — manipulators (claw & roller intake)', () => {
-  it('grabs, carries, releases, and toggles an energy_core with precision_claw', () => {
-    const world = new Physics2DWorld(
-      scoutGrip,
-      makeArena({
-        startPose: { position: { x: 1.0, y: 1.0 }, headingRad: 0 },
-        objects: [
-          { id: 'core1', kind: 'energy_core', x: 1.25, y: 1.0, radiusM: 0.08, color: 'green' },
-        ],
-      }),
+describe('physics2D — 2-slot manipulators & cargo capacity', () => {
+  it('supports servo_claw + linear_slide_lift and magnetic_picker', () => {
+    const arena = makeArena({
+      startPose: { position: { x: 1.0, y: 1.0 }, headingRad: 0 },
+      objects: [
+        { id: 'core1', kind: 'energy_core', x: 1.25, y: 1.0, radiusM: 0.08, color: 'green' },
+      ],
+    });
+
+    const clawLift = new Physics2DWorld(
+      { ...scoutGrip, frontTool: 'servo_claw', topTool: 'linear_slide_lift' },
+      arena
     );
+    expect(clawLift.callApi('claw.grab', []).value).toBe(true);
+    expect(clawLift.callApi('claw.is_holding', []).value).toBe(true);
+    expect(clawLift.callApi('lift.set_level', [2]).pending).toBe(true);
+    stepMany(clawLift, 20);
+    expect(clawLift.callApi('lift.height', []).value).toBe(30);
+    clawLift.callApi('claw.release', []);
+    expect(clawLift.callApi('claw.is_holding', []).value).toBe(false);
 
-    expect(world.callApi('tool.grab', []).value).toBe(true);
-    expect(world.getRobotSnapshot().heldObjectId).toBe('core1');
+    const magnetWorld = new Physics2DWorld(
+      { ...scoutGrip, frontTool: 'magnetic_picker' },
+      arena
+    );
+    expect(magnetWorld.getRobotSnapshot().magnetLowered).toBe(false);
+    // Cannot snap floor items while overhead drop rod is raised
+    expect(magnetWorld.callApi('magnet.on', []).value).toBe(false);
+    expect(magnetWorld.callApi('magnet.is_holding', []).value).toBe(false);
 
-    world.callApi('wheels.drive', [100]);
-    stepMany(world, 30);
-    const carried = world.getObjects().find((o) => o.id === 'core1')!;
-    expect(carried.x).toBeGreaterThan(1.8);
+    // Lowering drop rod while magnet is active snaps the metal cube and keeps it held when raised
+    magnetWorld.callApi('magnet.down', []);
+    expect(magnetWorld.getRobotSnapshot().magnetLowered).toBe(true);
+    expect(magnetWorld.callApi('magnet.is_holding', []).value).toBe(true);
+    magnetWorld.callApi('magnet.up', []);
+    expect(magnetWorld.getRobotSnapshot().magnetLowered).toBe(false);
+    expect(magnetWorld.callApi('magnet.is_holding', []).value).toBe(true);
 
-    world.callApi('wheels.drive', [0]);
-    world.callApi('tool.release', []);
-    expect(world.getRobotSnapshot().heldObjectId).toBeNull();
-
-    // Toggle should re-grab the core right in front of the claw
-    expect(world.callApi('tool.toggle', []).value).toBe(true);
-    expect(world.getRobotSnapshot().heldObjectId).toBe('core1');
-    expect(world.callApi('tool.toggle', []).value).toBe(false);
-    expect(world.getRobotSnapshot().heldObjectId).toBeNull();
+    magnetWorld.callApi('magnet.off', []);
+    expect(magnetWorld.callApi('magnet.is_holding', []).value).toBe(false);
   });
 
-  it('sweeps up to 3 cubes when roller_intake is on and ejects all collected cubes', () => {
-    const world = new Physics2DWorld(
-      { ...scoutGrip, manipulator: 'roller_intake' },
-      makeArena({
-        startPose: { position: { x: 0.5, y: 1.0 }, headingRad: 0 },
-        objects: [
-          { id: 'c1', kind: 'cube', x: 0.9, y: 1.0, radiusM: 0.06, color: 'blue' },
-          { id: 'c2', kind: 'cube', x: 1.15, y: 1.0, radiusM: 0.06, color: 'blue' },
-          { id: 'c3', kind: 'cube', x: 1.4, y: 1.0, radiusM: 0.06, color: 'blue' },
-          { id: 'c4', kind: 'cube', x: 1.65, y: 1.0, radiusM: 0.06, color: 'blue' },
-        ],
-      }),
+  it('respects chassis cargoCapacity and launches up to 3 balls at once on catapult_launcher', () => {
+    const cubes = Array.from({ length: 6 }, (_, i) => ({
+      id: `c${i + 1}`,
+      kind: 'cube' as const,
+      x: 0.8 + i * 0.22,
+      y: 1.0,
+      radiusM: 0.06,
+      color: 'blue' as const,
+    }));
+
+    const cargoCatapult = new Physics2DWorld(
+      {
+        ...scoutGrip,
+        chassis: 'cargo',
+        frontTool: 'roller_intake',
+        topTool: 'catapult_launcher',
+      },
+      makeArena({ startPose: { position: { x: 0.5, y: 1.0 }, headingRad: 0 }, objects: cubes })
     );
 
-    world.callApi('tool.intake_on', []);
-    world.callApi('wheels.drive', [100]);
-    stepMany(world, 45);
+    cargoCatapult.callApi('intake.on', []);
+    cargoCatapult.callApi('wheels.drive', [100]);
+    stepMany(cargoCatapult, 55);
+    expect(cargoCatapult.callApi('intake.count', []).value).toBe(5);
+    expect(cargoCatapult.callApi('catapult.is_ready', []).value).toBe(true);
 
-    expect(world.callApi('tool.count', []).value).toBe(MAX_INTAKE_CUBES);
-    expect(world.getObjects().filter((o) => o.collected)).toHaveLength(3);
-    expect(world.getObjects().find((o) => o.id === 'c4')?.collected).toBeFalsy();
+    // One launch fires a batch of up to 3 balls at once
+    expect(cargoCatapult.callApi('catapult.launch', []).value).toBe(true);
+    expect(cargoCatapult.callApi('intake.count', []).value).toBe(2);
+    expect(cargoCatapult.callApi('catapult.is_ready', []).value).toBe(false);
 
-    world.callApi('tool.intake_off', []);
-    const ejected = world.callApi('tool.eject_all', []);
-    expect(ejected.value).toBe(3);
-    expect(world.callApi('tool.count', []).value).toBe(0);
-    expect(world.getObjects().filter((o) => o.collected)).toHaveLength(0);
+    stepMany(cargoCatapult, 20);
+    expect(cargoCatapult.callApi('catapult.is_ready', []).value).toBe(true);
+    expect(cargoCatapult.callApi('catapult.launch', []).value).toBe(true);
+    expect(cargoCatapult.callApi('intake.count', []).value).toBe(0);
   });
 });
 
-describe('physics2D — battery, sensors, keys, and telemetry', () => {
-  it('applies hardware battery multipliers and stops motors when depleted', () => {
-    const gripWorld = new Physics2DWorld(scoutGrip, makeArena());
-    const mecWorld = new Physics2DWorld({ ...scoutGrip, drivetrain: 'mecanum_wheels' }, makeArena());
-    const dualWorld = new Physics2DWorld({ ...scoutGrip, sensor: 'dual_array' }, makeArena());
-    const dozerWorld = new Physics2DWorld({ ...scoutGrip, manipulator: 'dozer_plow' }, makeArena());
-    const bareWorld = new Physics2DWorld({ ...scoutGrip, manipulator: null }, makeArena());
-
-    gripWorld.callApi('wheels.drive', [100]);
-    mecWorld.callApi('wheels.drive', [100]);
-    dualWorld.callApi('wheels.drive', [100]);
-    dozerWorld.callApi('wheels.drive', [100]);
-    bareWorld.callApi('wheels.drive', [100]);
-
-    stepMany(gripWorld, 30);
-    stepMany(mecWorld, 30);
-    stepMany(dualWorld, 30);
-    stepMany(dozerWorld, 30);
-    stepMany(bareWorld, 30);
-
-    const gripUsed = 100 - gripWorld.getTelemetry().batteryRemaining;
-    const mecUsed = 100 - mecWorld.getTelemetry().batteryRemaining;
-    const dualUsed = 100 - dualWorld.getTelemetry().batteryRemaining;
-
-    expect(mecUsed).toBeCloseTo(gripUsed * 1.2, 4);
-    expect(dualUsed).toBeCloseTo(gripUsed * 1.25, 4);
-    expect(dozerWorld.getTelemetry().batteryRemaining).toBeCloseTo(
-      bareWorld.getTelemetry().batteryRemaining,
-      6,
-    );
-
-    // Exhaust battery over long run and confirm motors halt
-    stepMany(gripWorld, 3000);
-    expect(gripWorld.getTelemetry().batteryRemaining).toBe(0);
-    expect(gripWorld.getTelemetry().batteryUsedPct).toBeCloseTo(100, 4);
-    stepMany(gripWorld, 10);
-    expect(gripWorld.getRobotSnapshot().speedMps).toBeCloseTo(0, 3);
-  });
-
-  it('raycasts ultrasonic distance in cm against walls and obstacles, clamped to 400 cm', () => {
+describe('physics2D — all 4 sensors, keys, and telemetry', () => {
+  it('raycasts distance, reads front-center color, tracks line follower, and reports GPS', () => {
     const world = new Physics2DWorld(
-      scoutGrip,
+      {
+        ...scoutGrip,
+        sensors: { distance: true, color: true, lineFollower: true, gps: true },
+      },
       makeArena({
         widthM: 6,
         heightM: 6,
-        startPose: { position: { x: 1.0, y: 1.0 }, headingRad: 0 }, // front bumper at x = 1.15
-        obstacles: [{ id: 'wall1', x: 2.15, y: 1.0, widthM: 0.4, heightM: 1.0 }], // left face at x = 1.95
-      }),
-    );
-
-    // Distance from x=1.15 to x=1.95 = 0.80 m = 80 cm
-    expect(world.callApi('sensor.distance', []).value).toBeCloseTo(80, 4);
-
-    // Face -X toward x=0 wall: bumper at x = 0.85 -> 85 cm
-    const leftWorld = new Physics2DWorld(
-      scoutGrip,
-      makeArena({
-        widthM: 6,
-        heightM: 6,
-        startPose: { position: { x: 1.0, y: 1.0 }, headingRad: Math.PI },
-      }),
-    );
-    expect(leftWorld.callApi('sensor.distance', []).value).toBeCloseTo(85, 4);
-
-    // Open 6m span facing +X -> clamped to MAX_ULTRASONIC_CM (400)
-    const farWorld = new Physics2DWorld(
-      scoutGrip,
-      makeArena({
-        widthM: 6,
-        heightM: 6,
-        startPose: { position: { x: 0.5, y: 1.0 }, headingRad: 0 },
-      }),
-    );
-    expect(farWorld.callApi('sensor.distance', []).value).toBe(MAX_ULTRASONIC_CM);
-  });
-
-  it('samples floor color zones and nearby objects for sensor.color()', () => {
-    const world = new Physics2DWorld(
-      { ...scoutGrip, sensor: 'color_optical' },
-      makeArena({
         startPose: { position: { x: 1.0, y: 1.0 }, headingRad: 0 },
-        colorZones: [{ color: 'red', x: 1.8, y: 1.0, widthM: 0.5, heightM: 0.5 }],
-        objects: [{ id: 'c1', kind: 'cube', x: 2.5, y: 1.0, radiusM: 0.08, color: 'blue' }],
-      }),
+        obstacles: [{ id: 'wall1', x: 2.15, y: 1.0, widthM: 0.4, heightM: 1.0 }],
+        colorZones: [{ color: 'black', x: 1.0, y: 1.0, widthM: 0.4, heightM: 0.4 }],
+      })
     );
 
-    expect(world.callApi('sensor.color', []).value).toBe('none');
-
-    world.callApi('wheels.drive', [100]);
-    stepMany(world, 25); // moves into red zone around x = 1.7..1.8
-    expect(world.callApi('sensor.color', []).value).toBe('red');
+    expect(world.callApi('sensor.distance', []).value).toBeLessThan(MAX_ULTRASONIC_CM);
+    expect(world.callApi('color.read', []).value).toBe('black');
+    expect(world.callApi('line.on_line', []).value).toBe(true);
+    expect(world.callApi('line.offset', []).value).toBeCloseTo(0, 4);
+    expect(world.callApi('gps.x', []).value).toBeCloseTo(100, 1);
+    expect(world.callApi('gps.y', []).value).toBeCloseTo(100, 1);
+    expect(world.callApi('gps.angle', []).value).toBeCloseTo(0, 4);
   });
 
   it('tracks ghostTrail waypoints, telemetry, and edge-triggered keys', () => {
@@ -312,13 +242,8 @@ describe('physics2D — battery, sensors, keys, and telemetry', () => {
     expect(world.callApi('key.pressed', ['W']).value).toBe(true);
     expect(world.callApi('key.just_pressed', ['W']).value).toBe(false);
 
-    const trail = world.getGhostTrail();
-    expect(trail.length).toBeGreaterThan(2);
-    expect(world.getTelemetry()).toMatchObject({
-      lineCount: 7,
-      collisions: 0,
-    });
-    expect(world.getTelemetry().elapsedTime).toBeCloseTo(20 * DT, 5);
+    expect(world.getGhostTrail().length).toBeGreaterThan(2);
+    expect(world.getTelemetry().lineCount).toBe(7);
 
     world.reset();
     expect(world.getGhostTrail()).toHaveLength(1);

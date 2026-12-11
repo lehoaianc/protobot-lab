@@ -5,20 +5,30 @@ import type * as THREE from 'three';
 import type { PartId } from '../engine';
 import { PartIcon } from './PartIcon';
 import { CHASSIS_ANCHORS } from './parts/mountGeometry';
-import { ScoutFrameMesh, TitanFrameMesh } from './parts/ChassisParts';
+import {
+  CargoFrameMesh,
+  ScoutFrameMesh,
+  TitanFrameMesh,
+  UChannelFrameMesh,
+} from './parts/ChassisParts';
 import {
   SingleGripWheelPreviewMesh,
   SingleMecanumWheelPreviewMesh,
+  SingleOmniWheelPreviewMesh,
   SingleTankTreadPreviewMesh,
 } from './parts/DrivetrainParts';
 import {
+  CatapultLauncherMesh,
   DozerPlowMesh,
+  LinearSlideLiftMesh,
+  MagneticPickerMesh,
   PrecisionClawMesh,
   RollerIntakeMesh,
 } from './parts/ManipulatorParts';
 import {
-  ColorOpticalSensorMesh,
-  DualArraySensorMesh,
+  GpsLocatorSensorMesh,
+  LineFollowerSensorMesh,
+  SingleColorSensorPreviewMesh,
   UltrasonicSensorMesh,
 } from './parts/SensorParts';
 import { useSharedWebGL } from './webglSupport';
@@ -30,17 +40,24 @@ export interface PartPreviewTransform {
 }
 
 export const PART_PREVIEW_TRANSFORMS: Record<PartId, PartPreviewTransform> = {
-  scout_frame: { offset: [0, -0.62, 0], scale: 0.96, initialRotY: 0.5 },
-  titan_frame: { offset: [0, -0.68, 0], scale: 0.78, initialRotY: 0.5 },
-  grip_wheels: { offset: [0, 0, 0], scale: 2.35, initialRotY: 0.65 },
-  mecanum_wheels: { offset: [0, 0, 0], scale: 2.35, initialRotY: 0.65 },
-  tank_treads: { offset: [0, 0, 0], scale: 1.15, initialRotY: 0.55 },
-  precision_claw: { offset: [0, -0.44, -0.95], scale: 1.55, initialRotY: 0.5 },
-  roller_intake: { offset: [0, -0.46, -0.88], scale: 1.16, initialRotY: 0.5 },
-  dozer_plow: { offset: [0, -0.38, -0.86], scale: 0.92, initialRotY: 0.45 },
-  ultrasonic: { offset: [0, -0.94, -0.5], scale: 2.35, initialRotY: 0.4 },
-  color_optical: { offset: [-0.02, -0.78, -0.68], scale: 2.15, initialRotY: 0.45 },
-  dual_array: { offset: [0, -0.9, -0.66], scale: 1.8, initialRotY: 0.4 },
+  scout: { offset: [0, -0.5, 0], scale: 0.96, initialRotY: 0.5 },
+  uchannel: { offset: [0, -0.5, 0], scale: 0.86, initialRotY: 0.5 },
+  cargo: { offset: [0, -0.52, 0], scale: 0.76, initialRotY: 0.5 },
+  titan: { offset: [0, -0.56, 0], scale: 0.76, initialRotY: 0.5 },
+  grip: { offset: [0, 0, 0], scale: 2.35, initialRotY: 0.65 },
+  omni: { offset: [0, 0, 0], scale: 2.35, initialRotY: 0.65 },
+  mecanum: { offset: [0, 0, 0], scale: 2.35, initialRotY: 0.65 },
+  treads: { offset: [0, 0, 0], scale: 1.15, initialRotY: 0.55 },
+  roller_intake: { offset: [0, -0.28, -1.03], scale: 1.18, initialRotY: 0.58 },
+  servo_claw: { offset: [0, -0.31, -0.94], scale: 1.55, initialRotY: 0.5 },
+  magnetic_picker: { offset: [0, -0.74, -0.88], scale: 1.25, initialRotY: 0.55 },
+  pusher_plow: { offset: [0, -0.22, -0.86], scale: 0.92, initialRotY: 0.45 },
+  catapult_launcher: { offset: [0, -0.98, 0.26], scale: 0.88, initialRotY: 0.72 },
+  linear_slide_lift: { offset: [0, -0.78, -0.56], scale: 1.02, initialRotY: 0.5 },
+  distance: { offset: [0, -0.84, -0.5], scale: 2.35, initialRotY: 0.4 },
+  color: { offset: [0, -0.02, 0], scale: 3.1, initialRotY: 0.45 },
+  lineFollower: { offset: [0, 0, 0], scale: 2.5, initialRotY: 0.45 },
+  gps: { offset: [0, -0.02, 0], scale: 2.2, initialRotY: 0.4 },
 };
 
 function LookAtOrigin() {
@@ -54,31 +71,51 @@ function LookAtOrigin() {
 
 function PartMeshById({ partId }: { partId: PartId }) {
   const anchors =
-    partId === 'titan_frame' ? CHASSIS_ANCHORS.titan_frame : CHASSIS_ANCHORS.scout_frame;
+    partId === 'titan'
+      ? CHASSIS_ANCHORS.titan
+      : partId === 'cargo'
+        ? CHASSIS_ANCHORS.cargo
+        : partId === 'uchannel'
+          ? CHASSIS_ANCHORS.uchannel
+          : CHASSIS_ANCHORS.scout;
 
   switch (partId) {
-    case 'scout_frame':
+    case 'scout':
       return <ScoutFrameMesh anchors={anchors} />;
-    case 'titan_frame':
+    case 'uchannel':
+      return <UChannelFrameMesh anchors={anchors} />;
+    case 'cargo':
+      return <CargoFrameMesh anchors={anchors} />;
+    case 'titan':
       return <TitanFrameMesh anchors={anchors} />;
-    case 'grip_wheels':
+    case 'grip':
       return <SingleGripWheelPreviewMesh />;
-    case 'mecanum_wheels':
+    case 'omni':
+      return <SingleOmniWheelPreviewMesh />;
+    case 'mecanum':
       return <SingleMecanumWheelPreviewMesh />;
-    case 'tank_treads':
+    case 'treads':
       return <SingleTankTreadPreviewMesh />;
-    case 'precision_claw':
-      return <PrecisionClawMesh anchors={anchors} />;
     case 'roller_intake':
-      return <RollerIntakeMesh anchors={anchors} />;
-    case 'dozer_plow':
+      return <RollerIntakeMesh anchors={anchors} isPreview />;
+    case 'servo_claw':
+      return <PrecisionClawMesh anchors={anchors} />;
+    case 'magnetic_picker':
+      return <MagneticPickerMesh anchors={anchors} />;
+    case 'pusher_plow':
       return <DozerPlowMesh anchors={anchors} />;
-    case 'ultrasonic':
+    case 'catapult_launcher':
+      return <CatapultLauncherMesh anchors={anchors} isPreview />;
+    case 'linear_slide_lift':
+      return <LinearSlideLiftMesh anchors={anchors} />;
+    case 'distance':
       return <UltrasonicSensorMesh anchors={anchors} />;
-    case 'color_optical':
-      return <ColorOpticalSensorMesh anchors={anchors} />;
-    case 'dual_array':
-      return <DualArraySensorMesh anchors={anchors} />;
+    case 'color':
+      return <SingleColorSensorPreviewMesh />;
+    case 'lineFollower':
+      return <LineFollowerSensorMesh anchors={anchors} centered />;
+    case 'gps':
+      return <GpsLocatorSensorMesh anchors={anchors} centered />;
   }
 }
 

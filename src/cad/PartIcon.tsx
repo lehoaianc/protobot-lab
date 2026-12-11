@@ -24,7 +24,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'scout_frame') {
+  if (partId === 'scout' || partId === 'uchannel' || partId === 'cargo') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <rect x="12" y="16" width="40" height="32" rx="10" fill="#FAF9F5" stroke="#18181B" strokeWidth="2.5" />
@@ -37,7 +37,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'titan_frame') {
+  if (partId === 'titan') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <rect x="8" y="14" width="48" height="36" rx="8" fill="#FAF9F5" stroke="#18181B" strokeWidth="2.5" />
@@ -48,7 +48,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'grip_wheels') {
+  if (partId === 'grip' || partId === 'omni') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <circle cx="32" cy="32" r="22" fill="#1F242B" stroke="#18181B" strokeWidth="2.5" />
@@ -58,7 +58,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'mecanum_wheels') {
+  if (partId === 'mecanum') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <rect x="12" y="10" width="40" height="44" rx="10" fill="#FAF9F5" stroke="#18181B" strokeWidth="2.5" />
@@ -72,7 +72,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'tank_treads') {
+  if (partId === 'treads') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <rect x="8" y="20" width="48" height="24" rx="12" fill="#1F242B" stroke="#18181B" strokeWidth="2.5" />
@@ -84,7 +84,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'precision_claw') {
+  if (partId === 'servo_claw' || partId === 'magnetic_picker' || partId === 'linear_slide_lift') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <rect x="22" y="38" width="20" height="16" rx="4" fill="#FAF9F5" stroke="#18181B" strokeWidth="2.5" />
@@ -95,7 +95,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'roller_intake') {
+  if (partId === 'roller_intake' || partId === 'catapult_launcher') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <rect x="10" y="24" width="44" height="16" rx="8" fill={color} stroke="#18181B" strokeWidth="2.5" />
@@ -106,7 +106,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'dozer_plow') {
+  if (partId === 'pusher_plow') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <path d="M10 18 L54 18 L50 44 L14 44 Z" fill={color} stroke="#18181B" strokeWidth="2.5" strokeLinejoin="round" />
@@ -116,7 +116,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'ultrasonic') {
+  if (partId === 'distance') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <rect x="10" y="22" width="44" height="22" rx="6" fill="#FAF9F5" stroke="#18181B" strokeWidth="2.5" />
@@ -127,7 +127,7 @@ export function PartIcon({ partId, color, sizeClass = 'w-11 h-11' }: PartIconPro
     );
   }
 
-  if (partId === 'color_optical') {
+  if (partId === 'color' || partId === 'lineFollower' || partId === 'gps') {
     return (
       <svg viewBox="0 0 64 64" className={`${sizeClass} shrink-0`} aria-hidden="true">
         <rect x="18" y="14" width="28" height="30" rx="8" fill={color} stroke="#18181B" strokeWidth="2.5" />

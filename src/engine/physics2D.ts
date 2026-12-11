@@ -1,10 +1,9 @@
 /**
  * Deterministic 2D Top-Down Robotics Simulator.
  *
- * Implements kinematics (Tank, Mecanum strafe, Tank Treads traction vs ice/oil
- * drift), wall/obstacle/crate collisions, Precision Claw & Roller Intake,
- * battery drain, 2D raycast Ultrasonic, Color sensor sampling, ghost trail,
- * and Telemetry. Implements `VmHost` for direct integration with `TickVM`.
+ * Implements kinematics (Grip, Omni, Mecanum strafe, Tank Treads traction vs
+ * ice/oil drift), wall/obstacle/crate collisions, 2-slot manipulators,
+ * and 4 sensors across 18 hardware parts.
  *
  * Pure TypeScript: no React, DOM or Three.js imports.
  */
@@ -30,6 +29,9 @@ const NORMAL_ACCEL_SCALE = 2.5;
 const BRAKE_ACCEL_SCALE = 4.0;
 const GHOST_MIN_DIST_M = 0.04;
 const GHOST_MIN_ANGLE_RAD = 0.08;
+const CATAPULT_RELOAD_SEC = 0.6;
+const LIFT_STEP_TIME_SEC = 0.25;
+const LIFT_CM_PER_LEVEL = 15;
 
 export interface RectZone {
   /** Center X in meters */
@@ -98,9 +100,14 @@ export interface RobotSnapshot {
   readonly vy: number;
   readonly speedMps: number;
   readonly clawClosed: boolean;
+  readonly magnetActive: boolean;
+  readonly magnetLowered: boolean;
   readonly heldObjectId: string | null;
   readonly intakeActive: boolean;
   readonly intakeCount: number;
+  readonly catapultReady: boolean;
+  readonly liftLevel: number;
+  readonly liftHeightCm: number;
   readonly onSlipZone: boolean;
   readonly batteryRemaining: number;
   readonly batteryMax: number;
@@ -125,7 +132,7 @@ function rayAABB(
   minX: number,
   maxX: number,
   minY: number,
-  maxY: number,
+  maxY: number
 ): number | null {
   let tMin = 0;
   let tMax = Infinity;
@@ -162,7 +169,7 @@ function rayCircle(
   dy: number,
   cx: number,
   cy: number,
-  radius: number,
+  radius: number
 ): number | null {
   const fx = ox - cx;
   const fy = oy - cy;
@@ -193,9 +200,15 @@ export class Physics2DWorld implements VmHost {
   private turnRemainingRad = 0;
 
   private clawClosed = false;
+  private magnetActive = false;
+  private magnetLowered = false;
   private heldObjectId: string | null = null;
   private intakeActive = false;
   private collectedCubeIds: string[] = [];
+  private catapultCooldownSec = 0;
+  private liftLevel = 0;
+  private liftTargetLevel = 0;
+  private liftRemainingSec = 0;
 
   private batteryRemaining = 0;
   private elapsedTime = 0;
@@ -211,7 +224,7 @@ export class Physics2DWorld implements VmHost {
 
   constructor(
     readonly config: RobotConfig,
-    readonly arena: ArenaConfig,
+    readonly arena: ArenaConfig
   ) {
     this.stats = computeRobotStats(config);
     this.robotRadius = Math.max(this.stats.hitbox.widthM, this.stats.hitbox.lengthM) / 2;
@@ -230,9 +243,15 @@ export class Physics2DWorld implements VmHost {
     this.turnRemainingRad = 0;
 
     this.clawClosed = false;
+    this.magnetActive = false;
+    this.magnetLowered = false;
     this.heldObjectId = null;
     this.intakeActive = false;
     this.collectedCubeIds = [];
+    this.catapultCooldownSec = 0;
+    this.liftLevel = 0;
+    this.liftTargetLevel = 0;
+    this.liftRemainingSec = 0;
 
     this.batteryRemaining = this.stats.batteryMax;
     this.elapsedTime = 0;
@@ -267,7 +286,8 @@ export class Physics2DWorld implements VmHost {
   }
 
   isActionComplete(): boolean {
-    return Math.abs(this.turnRemainingRad) <= 1e-6 || this.batteryRemaining <= 0;
+    if (this.batteryRemaining <= 0) return true;
+    return Math.abs(this.turnRemainingRad) <= 1e-6 && this.liftRemainingSec <= 1e-6;
   }
 
   callApi(api: RobotApi, args: RuntimeValue[]): ActionResult {
@@ -293,31 +313,78 @@ export class Physics2DWorld implements VmHost {
         this.turnRemainingRad += (deg * Math.PI) / 180;
         return { value: null, pending: Math.abs(this.turnRemainingRad) > 1e-6 };
       }
-      case 'tool.grab':
-        return { value: this.grabEnergyCore() };
-      case 'tool.release':
-        this.releaseHeldObject();
-        return { value: null };
-      case 'tool.toggle':
-        if (this.clawClosed || this.heldObjectId !== null) {
-          this.releaseHeldObject();
-          return { value: false };
-        }
-        return { value: this.grabEnergyCore() };
-      case 'tool.intake_on':
+      case 'intake.on':
         this.intakeActive = true;
         return { value: null };
-      case 'tool.intake_off':
+      case 'intake.off':
         this.intakeActive = false;
         return { value: null };
-      case 'tool.count':
+      case 'intake.reverse':
+        this.intakeActive = false;
+        this.ejectCollectedItems('front');
+        return { value: null };
+      case 'intake.count':
         return { value: this.collectedCubeIds.length };
-      case 'tool.eject_all':
-        return { value: this.ejectAllCubes() };
+      case 'claw.grab':
+        return { value: this.grabEnergyCore() };
+      case 'claw.release':
+        this.releaseHeldObject();
+        return { value: null };
+      case 'claw.is_holding':
+        return { value: this.heldObjectId !== null };
+      case 'magnet.down':
+        this.magnetLowered = true;
+        if (this.magnetActive && this.heldObjectId === null) {
+          this.grabMagneticItem();
+        }
+        return { value: null };
+      case 'magnet.up':
+        this.magnetLowered = false;
+        return { value: null };
+      case 'magnet.on':
+        this.magnetActive = true;
+        return { value: this.grabMagneticItem() };
+      case 'magnet.off':
+        this.magnetActive = false;
+        this.releaseHeldObject();
+        return { value: null };
+      case 'magnet.is_holding':
+        return { value: this.heldObjectId !== null };
+      case 'catapult.launch':
+        return { value: this.launchCatapult() };
+      case 'catapult.is_ready':
+        return { value: this.catapultCooldownSec <= 0 };
+      case 'lift.set_level': {
+        const lvl = clamp(Math.round(Number(args[0] ?? 0)), 0, 2);
+        const delta = Math.abs(lvl - this.liftLevel);
+        this.liftTargetLevel = lvl;
+        if (delta === 0) {
+          this.liftRemainingSec = 0;
+          return { value: null };
+        }
+        this.liftRemainingSec = delta * LIFT_STEP_TIME_SEC;
+        return { value: null, pending: true };
+      }
+      case 'lift.height':
+        return { value: this.liftLevel * LIFT_CM_PER_LEVEL };
       case 'sensor.distance':
         return { value: this.raycastDistanceCm() };
-      case 'sensor.color':
+      case 'color.read':
         return { value: this.sampleColorSensor() };
+      case 'color.has_object':
+        return { value: this.hasNearbyColorObject() };
+      case 'line.on_line':
+        return { value: this.isOnFloorLine() };
+      case 'line.offset':
+        return { value: this.sampleLineOffset() };
+      case 'gps.x':
+        return { value: Math.round(this.x * 1000) / 10 };
+      case 'gps.y':
+        return { value: Math.round(this.y * 1000) / 10 };
+      case 'gps.angle': {
+        const deg = ((this.headingRad * 180) / Math.PI) % 360;
+        return { value: deg < 0 ? deg + 360 : deg };
+      }
       case 'mission.active':
         return { value: this.missionActive };
       case 'key.pressed': {
@@ -336,10 +403,22 @@ export class Physics2DWorld implements VmHost {
     const hasBattery = this.batteryRemaining > 0;
     const slipZone = this.isOnSlipZone();
 
-    // 1. Angular turn progression
+    // Cooldowns & blocking lift progression
+    if (this.catapultCooldownSec > 0) {
+      this.catapultCooldownSec = Math.max(0, this.catapultCooldownSec - dtSec);
+    }
+    if (hasBattery && this.liftRemainingSec > 0) {
+      this.liftRemainingSec = Math.max(0, this.liftRemainingSec - dtSec);
+      if (this.liftRemainingSec === 0) {
+        this.liftLevel = this.liftTargetLevel;
+      }
+    }
+
+    // 1. Angular turn progression (slows slightly when linear slide lift is raised)
     const turnActive = hasBattery && Math.abs(this.turnRemainingRad) > 1e-6;
     if (turnActive) {
-      const turnRateRad = (this.stats.turnRateDps * Math.PI) / 180;
+      const liftPenalty = this.liftLevel > 0 ? 0.78 : 1.0;
+      const turnRateRad = ((this.stats.turnRateDps * liftPenalty) * Math.PI) / 180;
       const stepRad = Math.min(Math.abs(this.turnRemainingRad), turnRateRad * dtSec);
       const signed = Math.sign(this.turnRemainingRad) * stepRad;
       this.headingRad += signed;
@@ -386,7 +465,6 @@ export class Physics2DWorld implements VmHost {
     this.resolveWallCollisions(contactsNow);
     this.resolveObstacleCollisions(contactsNow);
     this.resolveObjectCollisions(contactsNow);
-    // Re-clamp walls in case crate pushback nudged the robot
     this.resolveWallCollisions(contactsNow);
 
     for (const contact of contactsNow) {
@@ -405,7 +483,10 @@ export class Physics2DWorld implements VmHost {
     // 5. Battery drain
     if (hasBattery) {
       const motorLoad = Math.min(1.5, Math.abs(effDrive) + Math.abs(effStrafe) + (turnActive ? 0.5 : 0));
-      const toolLoad = this.intakeActive || this.clawClosed ? this.stats.toolActiveDrawPerSec : 0;
+      const toolLoad =
+        this.intakeActive || this.clawClosed || this.magnetActive
+          ? this.stats.toolActiveDrawPerSec
+          : 0;
       const rawDraw = BASE_IDLE_DRAW_PER_SEC + motorLoad * BASE_DRIVE_DRAW_PER_SEC + toolLoad;
       const drain = rawDraw * this.stats.batteryDrawMultiplier * dtSec;
       this.batteryRemaining = Math.max(0, this.batteryRemaining - drain);
@@ -457,9 +538,14 @@ export class Physics2DWorld implements VmHost {
       vy: this.vy,
       speedMps: Math.hypot(this.vx, this.vy),
       clawClosed: this.clawClosed,
+      magnetActive: this.magnetActive,
+      magnetLowered: this.magnetLowered,
       heldObjectId: this.heldObjectId,
       intakeActive: this.intakeActive,
       intakeCount: this.collectedCubeIds.length,
+      catapultReady: this.catapultCooldownSec <= 0,
+      liftLevel: this.liftLevel,
+      liftHeightCm: this.liftLevel * LIFT_CM_PER_LEVEL,
       onSlipZone: this.isOnSlipZone(),
       batteryRemaining: this.batteryRemaining,
       batteryMax: this.stats.batteryMax,
@@ -520,7 +606,7 @@ export class Physics2DWorld implements VmHost {
     cx: number,
     cy: number,
     radius: number,
-    rect: RectZone,
+    rect: RectZone
   ): { hit: boolean; x: number; y: number; nx: number; ny: number } {
     const minX = rect.x - rect.widthM / 2;
     const maxX = rect.x + rect.widthM / 2;
@@ -544,7 +630,6 @@ export class Physics2DWorld implements VmHost {
       return { hit: true, x: cx + nx * push, y: cy + ny * push, nx, ny };
     }
 
-    // Center inside rectangle: push out along nearest edge
     const leftPen = cx - minX;
     const rightPen = maxX - cx;
     const bottomPen = cy - minY;
@@ -582,7 +667,6 @@ export class Physics2DWorld implements VmHost {
               obj.y = obsRes.y;
             }
           }
-          // Keep robot flush outside crate if crate hit a boundary
           const postDx = obj.x - this.x;
           const postDy = obj.y - this.y;
           const postDist = Math.hypot(postDx, postDy);
@@ -593,7 +677,6 @@ export class Physics2DWorld implements VmHost {
             this.y = obj.y - pny * minDist;
           }
         } else {
-          // Insufficient push power: robot bounces back without moving the heavy crate
           this.x = obj.x - nx * minDist;
           this.y = obj.y - ny * minDist;
           const vn = this.vx * nx + this.vy * ny;
@@ -604,7 +687,6 @@ export class Physics2DWorld implements VmHost {
           contacts.add(`object:${obj.id}`);
         }
       } else {
-        // Lightweight cube or energy_core yields smoothly
         obj.x = clamp(obj.x + nx * overlap, obj.radiusM, this.arena.widthM - obj.radiusM);
         obj.y = clamp(obj.y + ny * overlap, obj.radiusM, this.arena.heightM - obj.radiusM);
       }
@@ -613,6 +695,15 @@ export class Physics2DWorld implements VmHost {
 
   private grabEnergyCore(): boolean {
     this.clawClosed = true;
+    return this.grabNearestFrontItem(['energy_core', 'cube']);
+  }
+
+  private grabMagneticItem(): boolean {
+    if (!this.magnetLowered) return false;
+    return this.grabNearestFrontItem(['cube', 'energy_core']);
+  }
+
+  private grabNearestFrontItem(allowedKinds: readonly ArenaObjectKind[]): boolean {
     if (this.heldObjectId !== null) return true;
 
     const tipX = this.x + Math.cos(this.headingRad) * this.robotRadius;
@@ -621,7 +712,7 @@ export class Physics2DWorld implements VmHost {
     let best: ArenaObject | null = null;
     let bestDist = Infinity;
     for (const obj of this.objects) {
-      if (obj.kind !== 'energy_core' || obj.held || obj.collected) continue;
+      if (!allowedKinds.includes(obj.kind) || obj.held || obj.collected) continue;
       const d = Math.hypot(obj.x - tipX, obj.y - tipY);
       if (d <= obj.radiusM + 0.25 && d < bestDist) {
         bestDist = d;
@@ -662,8 +753,9 @@ export class Physics2DWorld implements VmHost {
   }
 
   private sweepCubes(): void {
+    const capacity = this.stats.cargoCapacity;
     for (const obj of this.objects) {
-      if (this.collectedCubeIds.length >= MAX_INTAKE_CUBES) break;
+      if (this.collectedCubeIds.length >= capacity) break;
       if (obj.kind !== 'cube' || obj.collected || obj.held) continue;
       const dist = Math.hypot(obj.x - this.x, obj.y - this.y);
       if (dist <= this.robotRadius + obj.radiusM + 0.12) {
@@ -673,10 +765,30 @@ export class Physics2DWorld implements VmHost {
     }
   }
 
-  private ejectAllCubes(): number {
+  private launchCatapult(): boolean {
+    if (this.catapultCooldownSec > 0 || this.collectedCubeIds.length === 0) return false;
+    const batchSize = Math.min(3, this.collectedCubeIds.length);
+    const batch = this.collectedCubeIds.splice(-batchSize, batchSize);
+    this.catapultCooldownSec = CATAPULT_RELOAD_SEC;
+
+    batch.forEach((id, idx) => {
+      const obj = this.objects.find((o) => o.id === id);
+      if (obj) {
+        obj.collected = false;
+        const fanAngle = this.headingRad + (idx - (batch.length - 1) / 2) * 0.14;
+        const lobDist = this.robotRadius + 0.95 + idx * 0.08;
+        obj.x = clamp(this.x + Math.cos(fanAngle) * lobDist, obj.radiusM, this.arena.widthM - obj.radiusM);
+        obj.y = clamp(this.y + Math.sin(fanAngle) * lobDist, obj.radiusM, this.arena.heightM - obj.radiusM);
+      }
+    });
+    return true;
+  }
+
+  private ejectCollectedItems(direction: 'front' | 'rear'): number {
     const count = this.collectedCubeIds.length;
-    const fx = Math.cos(this.headingRad);
-    const fy = Math.sin(this.headingRad);
+    const dirSign = direction === 'front' ? 1 : -1;
+    const fx = Math.cos(this.headingRad) * dirSign;
+    const fy = Math.sin(this.headingRad) * dirSign;
     const rx = Math.sin(this.headingRad);
     const ry = -Math.cos(this.headingRad);
 
@@ -702,13 +814,11 @@ export class Physics2DWorld implements VmHost {
 
     let minT = Infinity;
 
-    // Arena walls
     if (dx > 1e-9) minT = Math.min(minT, (this.arena.widthM - ox) / dx);
     else if (dx < -1e-9) minT = Math.min(minT, (0 - ox) / dx);
     if (dy > 1e-9) minT = Math.min(minT, (this.arena.heightM - oy) / dy);
     else if (dy < -1e-9) minT = Math.min(minT, (0 - oy) / dy);
 
-    // Static obstacles
     for (const obs of this.arena.obstacles ?? []) {
       const t = rayAABB(
         ox,
@@ -718,12 +828,11 @@ export class Physics2DWorld implements VmHost {
         obs.x - obs.widthM / 2,
         obs.x + obs.widthM / 2,
         obs.y - obs.heightM / 2,
-        obs.y + obs.heightM / 2,
+        obs.y + obs.heightM / 2
       );
       if (t !== null && t < minT) minT = t;
     }
 
-    // Active objects in the arena
     for (const obj of this.objects) {
       if (obj.collected || obj.held) continue;
       const t = rayCircle(ox, oy, dx, dy, obj.x, obj.y, obj.radiusM);
@@ -752,5 +861,42 @@ export class Physics2DWorld implements VmHost {
     }
 
     return 'none';
+  }
+
+  private hasNearbyColorObject(): boolean {
+    const sx = this.x + Math.cos(this.headingRad) * (this.robotRadius + 0.05);
+    const sy = this.y + Math.sin(this.headingRad) * (this.robotRadius + 0.05);
+
+    for (const obj of this.objects) {
+      if (obj.collected) continue;
+      if (Math.hypot(obj.x - sx, obj.y - sy) <= obj.radiusM + 0.08) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isOnFloorLine(): boolean {
+    const nx = this.x + Math.cos(this.headingRad) * this.robotRadius;
+    const ny = this.y + Math.sin(this.headingRad) * this.robotRadius;
+    return (this.arena.colorZones ?? []).some(
+      (zone) => zone.color === 'black' && (pointInRect(nx, ny, zone) || pointInRect(this.x, this.y, zone))
+    );
+  }
+
+  private sampleLineOffset(): number {
+    const nx = this.x + Math.cos(this.headingRad) * this.robotRadius;
+    const ny = this.y + Math.sin(this.headingRad) * this.robotRadius;
+    const rx = Math.sin(this.headingRad);
+    const ry = -Math.cos(this.headingRad);
+
+    for (const zone of this.arena.colorZones ?? []) {
+      if (zone.color !== 'black') continue;
+      if (pointInRect(nx, ny, zone) || pointInRect(this.x, this.y, zone)) {
+        const lateralErr = (zone.x - nx) * rx + (zone.y - ny) * ry;
+        return clamp(lateralErr / Math.max(0.05, zone.widthM / 2), -1, 1);
+      }
+    }
+    return 0;
   }
 }

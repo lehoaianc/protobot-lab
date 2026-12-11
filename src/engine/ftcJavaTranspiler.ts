@@ -33,26 +33,16 @@ const KEY_TO_GAMEPAD: Readonly<Record<string, string>> = {
   RIGHT: 'gamepad1.dpad_right',
   SPACE: 'gamepad1.a',
   E: 'gamepad1.b',
-  ENTER: 'gamepad1.b',
   Q: 'gamepad1.x',
   R: 'gamepad1.y',
 };
 
-function escapeJavaString(raw: string): string {
-  return raw
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\t/g, '\\t');
+function escapeJavaString(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
 function isSimpleLiteral(expr: Expr): boolean {
-  return (
-    expr.type === 'Number' ||
-    expr.type === 'String' ||
-    expr.type === 'Boolean' ||
-    expr.type === 'None'
-  );
+  return expr.type === 'Number' || expr.type === 'String' || expr.type === 'Boolean' || expr.type === 'None';
 }
 
 function inferJavaType(expr: Expr, vars: ReadonlyMap<string, JavaType>): JavaType {
@@ -62,7 +52,6 @@ function inferJavaType(expr: Expr, vars: ReadonlyMap<string, JavaType>): JavaTyp
     case 'String':
       return 'String';
     case 'Boolean':
-    case 'Logical':
       return 'boolean';
     case 'None':
       return 'Object';
@@ -70,50 +59,37 @@ function inferJavaType(expr: Expr, vars: ReadonlyMap<string, JavaType>): JavaTyp
       return vars.get(expr.name) ?? 'double';
     case 'Unary':
       return expr.op === 'not' ? 'boolean' : inferJavaType(expr.operand, vars);
+    case 'Logical':
+      return 'boolean';
     case 'Binary':
-      if (
-        expr.op === '<' ||
-        expr.op === '<=' ||
-        expr.op === '>' ||
-        expr.op === '>=' ||
-        expr.op === '==' ||
-        expr.op === '!='
-      ) {
-        return 'boolean';
-      }
+      if (['<', '<=', '>', '>=', '==', '!='].includes(expr.op)) return 'boolean';
       if (expr.op === '+' && (inferJavaType(expr.left, vars) === 'String' || inferJavaType(expr.right, vars) === 'String')) {
         return 'String';
       }
       return 'double';
     case 'Call':
-      switch (expr.callee) {
-        case 'sensor.color':
-          return 'String';
-        case 'tool.grab':
-        case 'tool.toggle':
-        case 'mission.active':
-        case 'key.pressed':
-        case 'key.just_pressed':
-          return 'boolean';
-        case 'sensor.distance':
-        case 'tool.count':
-        case 'tool.eject_all':
-        case 'abs':
-        case 'min':
-        case 'max':
-          return 'double';
-        default:
-          return 'Object';
+      if (expr.callee === 'color.read') return 'String';
+      if (
+        expr.callee === 'claw.grab' ||
+        expr.callee === 'claw.is_holding' ||
+        expr.callee === 'magnet.on' ||
+        expr.callee === 'magnet.is_holding' ||
+        expr.callee === 'catapult.launch' ||
+        expr.callee === 'catapult.is_ready' ||
+        expr.callee === 'color.has_object' ||
+        expr.callee === 'line.on_line' ||
+        expr.callee === 'mission.active' ||
+        expr.callee === 'key.pressed' ||
+        expr.callee === 'key.just_pressed'
+      ) {
+        return 'boolean';
       }
+      return 'double';
   }
 }
 
 function isNegativeNumberExpr(expr: Expr): boolean {
-  if (expr.type === 'Number') return expr.value < 0;
-  if (expr.type === 'Unary' && expr.op === '-' && expr.operand.type === 'Number') {
-    return expr.operand.value > 0;
-  }
-  return false;
+  return expr.type === 'Unary' && expr.op === '-' && expr.operand.type === 'Number';
 }
 
 class JavaEmitter {
@@ -121,17 +97,13 @@ class JavaEmitter {
   private indent = 0;
 
   push(line = ''): void {
-    if (line === '') {
-      this.lines.push('');
-    } else {
-      this.lines.push(`${'    '.repeat(this.indent)}${line}`);
-    }
+    this.lines.push(line.length > 0 ? `${'    '.repeat(this.indent)}${line}` : '');
   }
 
-  block(header: string, fn: () => void): void {
+  block(header: string, body: () => void): void {
     this.push(`${header} {`);
     this.indent++;
-    fn();
+    body();
     this.indent--;
     this.push('}');
   }
@@ -144,7 +116,7 @@ class JavaEmitter {
 export function transpileToFtcJava(
   program: Program,
   config: RobotConfig,
-  options: TranspileOptions = {},
+  options: TranspileOptions = {}
 ): string {
   const mode = programMode(program);
   const className = options.className ?? (mode === 'teleop' ? 'DuduCodeTeleOp' : 'DuduCodeAutonomous');
@@ -154,12 +126,21 @@ export function transpileToFtcJava(
   const emitter = new JavaEmitter();
   const vars = new Map<string, JavaType>();
 
-  const hasMecanum = config.drivetrain === 'mecanum_wheels';
-  const hasClaw = config.manipulator === 'precision_claw';
-  const hasRoller = config.manipulator === 'roller_intake';
-  const hasDozer = config.manipulator === 'dozer_plow';
-  const hasDistance = config.sensor === 'ultrasonic' || config.sensor === 'dual_array';
-  const hasColor = config.sensor === 'color_optical' || config.sensor === 'dual_array';
+  const isFourWheel = config.drivetrain === 'mecanum';
+  const isMecanum = config.drivetrain === 'mecanum';
+
+  const hasRoller = config.frontTool === 'roller_intake';
+  const hasClaw = config.frontTool === 'servo_claw';
+  const hasMagnet = config.frontTool === 'magnetic_picker';
+  const hasPlow = config.frontTool === 'pusher_plow';
+
+  const hasCatapult = config.topTool === 'catapult_launcher';
+  const hasLift = config.topTool === 'linear_slide_lift';
+
+  const hasDistance = config.sensors.distance;
+  const hasColor = config.sensors.color;
+  const hasLine = config.sensors.lineFollower;
+  const hasGps = config.sensors.gps;
 
   const emitExpr = (expr: Expr): string => {
     switch (expr.type) {
@@ -181,8 +162,10 @@ export function transpileToFtcJava(
         return `${emitExpr(expr.left)} ${op} ${emitExpr(expr.right)}`;
       }
       case 'Binary': {
-        if ((expr.op === '==' || expr.op === '!=') &&
-          (inferJavaType(expr.left, vars) === 'String' || inferJavaType(expr.right, vars) === 'String')) {
+        if (
+          (expr.op === '==' || expr.op === '!=') &&
+          (inferJavaType(expr.left, vars) === 'String' || inferJavaType(expr.right, vars) === 'String')
+        ) {
           const eq = `${emitExprWithParens(expr.left)}.equals(${emitExpr(expr.right)})`;
           return expr.op === '!=' ? `!${eq}` : eq;
         }
@@ -217,24 +200,54 @@ export function transpileToFtcJava(
         return `turn(${args[0] ?? '0'})`;
       case 'wheels.strafe':
         return `strafe(${args[0] ?? '0'})`;
-      case 'tool.grab':
-        return 'grabClaw()';
-      case 'tool.release':
-        return 'releaseClaw()';
-      case 'tool.toggle':
-        return 'toggleClaw()';
-      case 'tool.intake_on':
+      case 'intake.on':
         return 'intakeOn()';
-      case 'tool.intake_off':
+      case 'intake.off':
         return 'intakeOff()';
-      case 'tool.eject_all':
-        return 'ejectAll()';
-      case 'tool.count':
+      case 'intake.reverse':
+        return 'intakeReverse()';
+      case 'intake.count':
         return 'intakeCount()';
+      case 'claw.grab':
+        return 'grabClaw()';
+      case 'claw.release':
+        return 'releaseClaw()';
+      case 'claw.is_holding':
+        return 'clawHolding';
+      case 'magnet.down':
+        return 'magnetDown()';
+      case 'magnet.up':
+        return 'magnetUp()';
+      case 'magnet.on':
+        return 'magnetOn()';
+      case 'magnet.off':
+        return 'magnetOff()';
+      case 'magnet.is_holding':
+        return 'magnetHolding';
+      case 'catapult.launch':
+        return 'launchCatapult()';
+      case 'catapult.is_ready':
+        return 'catapultReady()';
+      case 'lift.set_level':
+        return `setLiftLevel((int) (${args[0] ?? '0'}))`;
+      case 'lift.height':
+        return 'getLiftHeightCm()';
       case 'sensor.distance':
         return 'distanceSensor.getDistance(DistanceUnit.CM)';
-      case 'sensor.color':
+      case 'color.read':
         return 'readColorName()';
+      case 'color.has_object':
+        return '(colorSensor.alpha() > 40)';
+      case 'line.on_line':
+        return 'isOnLine()';
+      case 'line.offset':
+        return 'readLineOffset()';
+      case 'gps.x':
+        return 'readGpsXCm()';
+      case 'gps.y':
+        return 'readGpsYCm()';
+      case 'gps.angle':
+        return 'readGpsAngleDeg()';
       case 'mission.active':
         return mode === 'autonomous' ? 'opModeIsActive()' : 'true';
       case 'key.pressed':
@@ -325,7 +338,7 @@ export function transpileToFtcJava(
             `for (${decl}${stmt.variable} = ${start}; ${stmt.variable} ${cmp} ${stop}; ${stmt.variable} += ${step})`,
             () => {
               emitStatements(stmt.body);
-            },
+            }
           );
           break;
         }
@@ -347,12 +360,19 @@ export function transpileToFtcJava(
   }
   emitter.push('import com.qualcomm.robotcore.hardware.DcMotor;');
   emitter.push('import com.qualcomm.robotcore.hardware.DcMotorSimple;');
-  if (hasClaw) emitter.push('import com.qualcomm.robotcore.hardware.Servo;');
+  if (hasClaw || hasMagnet || hasCatapult) {
+    emitter.push('import com.qualcomm.robotcore.hardware.Servo;');
+  }
+  if (hasMagnet) {
+    emitter.push('import com.qualcomm.robotcore.hardware.DigitalChannel;');
+  }
   if (hasDistance) {
     emitter.push('import com.qualcomm.robotcore.hardware.DistanceSensor;');
     emitter.push('import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;');
   }
   if (hasColor) emitter.push('import com.qualcomm.robotcore.hardware.ColorSensor;');
+  if (hasLine) emitter.push('import com.qualcomm.robotcore.hardware.AnalogInput;');
+  if (hasGps) emitter.push('import com.qualcomm.robotcore.hardware.IMU;');
   emitter.push();
 
   const annotation =
@@ -361,10 +381,18 @@ export function transpileToFtcJava(
       : `@TeleOp(name = "${escapeJavaString(opModeName)}", group = "${escapeJavaString(group)}")`;
   const baseClass = mode === 'autonomous' ? 'LinearOpMode' : 'OpMode';
 
+  const enabledSensors = (Object.entries(config.sensors) as [string, boolean][])
+    .filter(([, on]) => on)
+    .map(([name]) => name)
+    .join(', ');
+
   emitter.push(annotation);
   emitter.block(`public class ${className} extends ${baseClass}`, () => {
-    emitter.push(`// Hardware: chassis=${config.chassis}, drivetrain=${config.drivetrain}, manipulator=${config.manipulator ?? 'none'}, sensor=${config.sensor ?? 'none'}`);
-    if (hasMecanum) {
+    emitter.push(
+      `// Hardware: chassis=${config.chassis}, drivetrain=${config.drivetrain}, frontTool=${config.frontTool}, topTool=${config.topTool}, sensors=[${enabledSensors || 'none'}]`
+    );
+
+    if (isFourWheel) {
       emitter.push('private DcMotor leftFront;');
       emitter.push('private DcMotor rightFront;');
       emitter.push('private DcMotor leftRear;');
@@ -373,19 +401,47 @@ export function transpileToFtcJava(
       emitter.push('private DcMotor leftDrive;');
       emitter.push('private DcMotor rightDrive;');
     }
-    if (hasClaw) {
-      emitter.push('private Servo clawServo;');
-      emitter.push('private boolean clawClosed = false;');
-    }
+
     if (hasRoller) {
       emitter.push('private DcMotor intakeMotor;');
-      emitter.push('private int collectedCubes = 0;');
+      emitter.push('private int collectedItems = 0;');
     }
-    if (hasDozer) {
-      emitter.push('// Passive hardware: dozer_plow (no actuator required)');
+    if (hasClaw) {
+      emitter.push('private Servo clawServo;');
+      emitter.push('private boolean clawHolding = false;');
+    }
+    if (hasMagnet) {
+      emitter.push('private DigitalChannel magnetRelay;');
+      emitter.push('private Servo magnetDropServo;');
+      emitter.push('private boolean magnetLowered = false;');
+      emitter.push('private boolean magnetHolding = false;');
+    }
+    if (hasPlow) {
+      emitter.push('// Passive hardware: pusher_plow (no actuator required)');
+    }
+    if (hasCatapult) {
+      emitter.push('private Servo catapultServo;');
+      emitter.push('private long catapultLastLaunchMs = 0;');
+    }
+    if (hasLift) {
+      emitter.push('private DcMotor liftMotor;');
+      emitter.push('private int liftLevel = 0;');
     }
     if (hasDistance) emitter.push('private DistanceSensor distanceSensor;');
-    if (hasColor) emitter.push('private ColorSensor colorSensor;');
+    if (hasColor) {
+      emitter.push('// Front-center optical RGB color sensor');
+      emitter.push('private ColorSensor colorSensor;');
+    }
+    if (hasLine) {
+      emitter.push('private AnalogInput lineLeft;');
+      emitter.push('private AnalogInput lineCenter;');
+      emitter.push('private AnalogInput lineRight;');
+    }
+    if (hasGps) {
+      emitter.push('private IMU imu;');
+      emitter.push('private double gpsXCm = 0;');
+      emitter.push('private double gpsYCm = 0;');
+    }
 
     const deferredInitStmts: Stmt[] = [];
     if (mode === 'teleop') {
@@ -408,7 +464,7 @@ export function transpileToFtcJava(
     emitter.push();
 
     const emitHardwareMapInit = () => {
-      if (hasMecanum) {
+      if (isFourWheel) {
         emitter.push('leftFront = hardwareMap.get(DcMotor.class, "leftFront");');
         emitter.push('rightFront = hardwareMap.get(DcMotor.class, "rightFront");');
         emitter.push('leftRear = hardwareMap.get(DcMotor.class, "leftRear");');
@@ -420,10 +476,28 @@ export function transpileToFtcJava(
         emitter.push('rightDrive = hardwareMap.get(DcMotor.class, "rightDrive");');
         emitter.push('rightDrive.setDirection(DcMotorSimple.Direction.REVERSE);');
       }
-      if (hasClaw) emitter.push('clawServo = hardwareMap.get(Servo.class, "clawServo");');
       if (hasRoller) emitter.push('intakeMotor = hardwareMap.get(DcMotor.class, "intakeMotor");');
+      if (hasClaw) emitter.push('clawServo = hardwareMap.get(Servo.class, "clawServo");');
+      if (hasMagnet) {
+        emitter.push('magnetRelay = hardwareMap.get(DigitalChannel.class, "magnetRelay");');
+        emitter.push('magnetRelay.setMode(DigitalChannel.Mode.OUTPUT);');
+        emitter.push('magnetDropServo = hardwareMap.get(Servo.class, "magnetDropServo");');
+        emitter.push('magnetDropServo.setPosition(0.15);');
+      }
+      if (hasCatapult) emitter.push('catapultServo = hardwareMap.get(Servo.class, "catapultServo");');
+      if (hasLift) {
+        emitter.push('liftMotor = hardwareMap.get(DcMotor.class, "liftMotor");');
+        emitter.push('liftMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);');
+        emitter.push('liftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);');
+      }
       if (hasDistance) emitter.push('distanceSensor = hardwareMap.get(DistanceSensor.class, "distanceSensor");');
       if (hasColor) emitter.push('colorSensor = hardwareMap.get(ColorSensor.class, "colorSensor");');
+      if (hasLine) {
+        emitter.push('lineLeft = hardwareMap.get(AnalogInput.class, "lineLeft");');
+        emitter.push('lineCenter = hardwareMap.get(AnalogInput.class, "lineCenter");');
+        emitter.push('lineRight = hardwareMap.get(AnalogInput.class, "lineRight");');
+      }
+      if (hasGps) emitter.push('imu = hardwareMap.get(IMU.class, "imu");');
     };
 
     if (mode === 'autonomous') {
@@ -452,7 +526,7 @@ export function transpileToFtcJava(
     emitter.push();
     emitter.block('private void drive(double speed)', () => {
       emitter.push('double power = Math.max(-1.0, Math.min(1.0, speed / 100.0));');
-      if (hasMecanum) {
+      if (isFourWheel) {
         emitter.push('leftFront.setPower(power);');
         emitter.push('rightFront.setPower(power);');
         emitter.push('leftRear.setPower(power);');
@@ -466,7 +540,7 @@ export function transpileToFtcJava(
     emitter.push();
     emitter.block('private void turn(double degrees)', () => {
       emitter.push('double power = degrees >= 0 ? 0.5 : -0.5;');
-      if (hasMecanum) {
+      if (isFourWheel) {
         emitter.push('leftFront.setPower(-power);');
         emitter.push('rightFront.setPower(power);');
         emitter.push('leftRear.setPower(-power);');
@@ -481,7 +555,7 @@ export function transpileToFtcJava(
       }
     });
 
-    if (hasMecanum) {
+    if (isMecanum) {
       emitter.push();
       emitter.block('private void strafe(double speed)', () => {
         emitter.push('double power = Math.max(-1.0, Math.min(1.0, speed / 100.0));');
@@ -489,25 +563,6 @@ export function transpileToFtcJava(
         emitter.push('rightFront.setPower(-power);');
         emitter.push('leftRear.setPower(-power);');
         emitter.push('rightRear.setPower(power);');
-      });
-    }
-
-    if (hasClaw) {
-      emitter.push();
-      emitter.block('private boolean grabClaw()', () => {
-        emitter.push('clawClosed = true;');
-        emitter.push('clawServo.setPosition(0.8);');
-        emitter.push('return true;');
-      });
-      emitter.push();
-      emitter.block('private void releaseClaw()', () => {
-        emitter.push('clawClosed = false;');
-        emitter.push('clawServo.setPosition(0.2);');
-      });
-      emitter.push();
-      emitter.block('private boolean toggleClaw()', () => {
-        emitter.push('if (clawClosed) { releaseClaw(); return false; }');
-        emitter.push('return grabClaw();');
       });
     }
 
@@ -521,15 +576,80 @@ export function transpileToFtcJava(
         emitter.push('intakeMotor.setPower(0.0);');
       });
       emitter.push();
-      emitter.block('private int ejectAll()', () => {
+      emitter.block('private void intakeReverse()', () => {
         emitter.push('intakeMotor.setPower(-1.0);');
-        emitter.push('int ejected = collectedCubes;');
-        emitter.push('collectedCubes = 0;');
-        emitter.push('return ejected;');
+        emitter.push('collectedItems = 0;');
       });
       emitter.push();
       emitter.block('private int intakeCount()', () => {
-        emitter.push('return collectedCubes;');
+        emitter.push('return collectedItems;');
+      });
+    }
+
+    if (hasClaw) {
+      emitter.push();
+      emitter.block('private boolean grabClaw()', () => {
+        emitter.push('clawHolding = true;');
+        emitter.push('clawServo.setPosition(0.8);');
+        emitter.push('return true;');
+      });
+      emitter.push();
+      emitter.block('private void releaseClaw()', () => {
+        emitter.push('clawHolding = false;');
+        emitter.push('clawServo.setPosition(0.2);');
+      });
+    }
+
+    if (hasMagnet) {
+      emitter.push();
+      emitter.block('private void magnetDown()', () => {
+        emitter.push('magnetDropServo.setPosition(0.85);');
+        emitter.push('magnetLowered = true;');
+      });
+      emitter.push();
+      emitter.block('private void magnetUp()', () => {
+        emitter.push('magnetDropServo.setPosition(0.15);');
+        emitter.push('magnetLowered = false;');
+      });
+      emitter.push();
+      emitter.block('private boolean magnetOn()', () => {
+        emitter.push('magnetRelay.setState(true);');
+        emitter.push('magnetHolding = true;');
+        emitter.push('return true;');
+      });
+      emitter.push();
+      emitter.block('private void magnetOff()', () => {
+        emitter.push('magnetRelay.setState(false);');
+        emitter.push('magnetHolding = false;');
+      });
+    }
+
+    if (hasCatapult) {
+      emitter.push();
+      emitter.block('private boolean catapultReady()', () => {
+        emitter.push('return System.currentTimeMillis() - catapultLastLaunchMs >= 600;');
+      });
+      emitter.push();
+      emitter.block('private boolean launchCatapult()', () => {
+        emitter.push('if (!catapultReady()) return false;');
+        emitter.push('catapultServo.setPosition(0.95);');
+        emitter.push('catapultLastLaunchMs = System.currentTimeMillis();');
+        if (hasRoller) emitter.push('collectedItems = Math.max(0, collectedItems - 3);');
+        emitter.push('return true;');
+      });
+    }
+
+    if (hasLift) {
+      emitter.push();
+      emitter.block('private void setLiftLevel(int level)', () => {
+        emitter.push('liftLevel = Math.max(0, Math.min(2, level));');
+        emitter.push('liftMotor.setTargetPosition(liftLevel * 600);');
+        emitter.push('liftMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);');
+        emitter.push('liftMotor.setPower(0.75);');
+      });
+      emitter.push();
+      emitter.block('private double getLiftHeightCm()', () => {
+        emitter.push('return liftLevel * 15.0;');
       });
     }
 
@@ -545,6 +665,32 @@ export function transpileToFtcJava(
         emitter.push('if (b > r && b > g && b > 100) return "blue";');
         emitter.push('if (r < 40 && g < 40 && b < 40) return "black";');
         emitter.push('return "none";');
+      });
+    }
+
+    if (hasLine) {
+      emitter.push();
+      emitter.block('private boolean isOnLine()', () => {
+        emitter.push('return lineLeft.getVoltage() > 1.8 || lineCenter.getVoltage() > 1.8 || lineRight.getVoltage() > 1.8;');
+      });
+      emitter.push();
+      emitter.block('private double readLineOffset()', () => {
+        emitter.push('return (lineRight.getVoltage() - lineLeft.getVoltage()) / 3.3;');
+      });
+    }
+
+    if (hasGps) {
+      emitter.push();
+      emitter.block('private double readGpsXCm()', () => {
+        emitter.push('return gpsXCm;');
+      });
+      emitter.push();
+      emitter.block('private double readGpsYCm()', () => {
+        emitter.push('return gpsYCm;');
+      });
+      emitter.push();
+      emitter.block('private double readGpsAngleDeg()', () => {
+        emitter.push('return imu.getRobotYawPitchRollAngles().getYaw(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES);');
       });
     }
 

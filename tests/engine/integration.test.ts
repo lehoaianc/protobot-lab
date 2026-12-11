@@ -30,7 +30,7 @@ function resolveKey(root: Record<string, unknown>, dotted: string): unknown {
   }, root);
 }
 
-describe('Phase 2 Integration — end-to-end robotics execution', () => {
+describe('Phase 2/3 Integration — end-to-end robotics execution', () => {
   it('runs autonomous ultrasonic obstacle avoidance and generates valid FTC Java', () => {
     const source = `
 wheels.drive(80)
@@ -40,7 +40,10 @@ wheels.drive(0)
 wheels.turn(90)
 `;
     const program = parse(source);
-    const config: RobotConfig = DEFAULT_ROBOT_CONFIG;
+    const config: RobotConfig = {
+      ...DEFAULT_ROBOT_CONFIG,
+      sensors: { ...DEFAULT_ROBOT_CONFIG.sensors, distance: true },
+    };
     const preflight = checkPreFlight(program, config);
     expect(preflight.ok).toBe(true);
 
@@ -78,7 +81,7 @@ wheels.turn(90)
     expect(java).toContain('distanceSensor.getDistance(DistanceUnit.CM)');
   });
 
-  it('runs TeleOp loop reacting to keyboard input and claw toggle on an energy core', () => {
+  it('runs TeleOp loop reacting to keyboard input and claw grab on an energy core', () => {
     const source = `
 def on_loop():
     if key.pressed("W"):
@@ -86,10 +89,13 @@ def on_loop():
     else:
         wheels.drive(0)
     if key.just_pressed("SPACE"):
-        tool.toggle()
+        claw.grab()
 `;
     const program = parse(source);
-    const config: RobotConfig = DEFAULT_ROBOT_CONFIG;
+    const config: RobotConfig = {
+      ...DEFAULT_ROBOT_CONFIG,
+      frontTool: 'servo_claw',
+    };
     expect(checkPreFlight(program, config).ok).toBe(true);
 
     const world = new Physics2DWorld(config, {
@@ -117,11 +123,11 @@ def on_loop():
 
     const java = transpileToFtcJava(program, config);
     expect(java).toContain('@TeleOp');
-    expect(java).toContain('toggleClaw()');
+    expect(java).toContain('grabClaw()');
   });
 });
 
-describe('Phase 2 Architecture & i18n Guarantees', () => {
+describe('Architecture & i18n Guarantees', () => {
   it('keeps src/engine/ 100% pure TypeScript with zero React, DOM, or Three.js dependencies', () => {
     expect(ENGINE_MANIFEST.pureTypeScript).toBe(true);
     const entries = Object.entries(ENGINE_SOURCES);
@@ -143,7 +149,7 @@ describe('Phase 2 Architecture & i18n Guarantees', () => {
     }
   });
 
-  it('provides non-empty EN and VI translations for every engine error key and part nameKey', () => {
+  it('provides non-empty EN and VI translations for every engine error key and all 18 part nameKeys', () => {
     for (const errorKey of ENGINE_ERROR_KEYS) {
       const enVal = resolveKey(en.engine as unknown as Record<string, unknown>, errorKey);
       const viVal = resolveKey(vi.engine as unknown as Record<string, unknown>, errorKey);
@@ -153,6 +159,7 @@ describe('Phase 2 Architecture & i18n Guarantees', () => {
       expect((viVal as string).length).toBeGreaterThan(0);
     }
 
+    expect(Object.keys(PART_CATALOG)).toHaveLength(18);
     for (const part of Object.values(PART_CATALOG)) {
       const enVal = resolveKey(en.engine as unknown as Record<string, unknown>, part.nameKey);
       const viVal = resolveKey(vi.engine as unknown as Record<string, unknown>, part.nameKey);

@@ -30,6 +30,7 @@ export const ENGINE_ERROR_KEYS = [
   'errors.preflight.wrongArgCount',
   'errors.preflight.wrongArgType',
   'errors.preflight.undefinedVariable',
+  'errors.preflight.incompatiblePairing',
 ] as const;
 
 export type EngineErrorKey = (typeof ENGINE_ERROR_KEYS)[number];

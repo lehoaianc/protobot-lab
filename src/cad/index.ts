@@ -19,6 +19,15 @@ export { PartPreview3D, PART_PREVIEW_TRANSFORMS } from './PartPreview3D';
 export {
   CHASSIS_ANCHORS,
   CAD_COLORS,
-  computeColorSensorHeadOffset,
+  getCatapultProfile,
+  getLiftCarriageMount,
+  computeDistanceSensorMount,
+  computeColorSensorMount,
+  computeLineFollowerPos,
+  computeGpsPos,
+  type CatapultProfile,
   type ChassisAnchors,
+  type DistanceSensorMount,
+  type ColorSensorMountSpec,
+  type Vec3,
 } from './parts/mountGeometry';

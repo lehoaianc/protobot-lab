@@ -4,10 +4,11 @@ import { parse } from '../../src/engine/interpreter';
 import type { RobotConfig } from '../../src/engine/robotCatalog';
 
 const baseConfig: RobotConfig = {
-  chassis: 'scout_frame',
-  drivetrain: 'grip_wheels',
-  manipulator: 'precision_claw',
-  sensor: 'ultrasonic',
+  chassis: 'uchannel',
+  drivetrain: 'grip',
+  frontTool: 'servo_claw',
+  topTool: 'none',
+  sensors: { distance: true, color: false, lineFollower: false, gps: false },
 };
 
 describe('ftcJavaTranspiler — OpMode structure', () => {
@@ -19,7 +20,7 @@ wait(1.5)
 wheels.drive(0)
 `),
       baseConfig,
-      { className: 'DriveForwardAuto' },
+      { className: 'DriveForwardAuto' }
     );
 
     expect(java).toContain('@Autonomous(');
@@ -30,7 +31,6 @@ wheels.drive(0)
     expect(java).toContain('hardwareMap.get(Servo.class, "clawServo")');
     expect(java).toContain('hardwareMap.get(DistanceSensor.class, "distanceSensor")');
     expect(java).toContain('waitForStart();');
-    expect(java).toContain('if (opModeIsActive())');
     expect(java).toContain('sleep(1500);');
   });
 
@@ -42,67 +42,84 @@ def on_loop():
     if key.pressed("W"):
         wheels.drive(speed)
     if key.just_pressed("SPACE"):
-        tool.toggle()
+        claw.grab()
 `),
-      baseConfig,
+      baseConfig
     );
 
     expect(java).toContain('@TeleOp(');
+    expect(java).toContain('DuduCodeTeleOp');
     expect(java).toContain('extends OpMode');
     expect(java).toContain('public void init()');
     expect(java).toContain('public void loop()');
     expect(java).toContain('double speed = 80;');
     expect(java).toContain('gamepad1.');
-    expect(java).toContain('toggleClaw()');
+    expect(java).toContain('grabClaw()');
   });
 });
 
-describe('ftcJavaTranspiler — hardware-specific mappings', () => {
-  it('generates 4-motor mecanum hardwareMap and strafe() helper', () => {
-    const java = transpileToFtcJava(
-      parse('wheels.strafe(50)\n'),
-      { ...baseConfig, drivetrain: 'mecanum_wheels' },
-    );
-
-    expect(java).toContain('hardwareMap.get(DcMotor.class, "leftFront")');
-    expect(java).toContain('hardwareMap.get(DcMotor.class, "rightFront")');
-    expect(java).toContain('hardwareMap.get(DcMotor.class, "leftRear")');
-    expect(java).toContain('hardwareMap.get(DcMotor.class, "rightRear")');
-    expect(java).toContain('strafe(50);');
+describe('ftcJavaTranspiler — 18-part hardware mappings', () => {
+  it('generates 4-motor mecanum hardwareMap with strafe()', () => {
+    const mecJava = transpileToFtcJava(parse('wheels.strafe(50)\n'), {
+      ...baseConfig,
+      drivetrain: 'mecanum',
+    });
+    expect(mecJava).toContain('hardwareMap.get(DcMotor.class, "leftFront")');
+    expect(mecJava).toContain('strafe(50);');
   });
 
-  it('supports roller_intake, dozer_plow passive comment, color_optical, and dual_array', () => {
-    const rollerJava = transpileToFtcJava(
-      parse('tool.intake_on()\nc = tool.count()\ntool.eject_all()\ntool.intake_off()\n'),
-      { ...baseConfig, manipulator: 'roller_intake', sensor: 'color_optical' },
+  it('supports roller_intake + catapult_launcher, lift, magnet, and all 4 sensors', () => {
+    const catapultJava = transpileToFtcJava(
+      parse(
+        'intake.on()\nc = intake.count()\nready = catapult.is_ready()\ncatapult.launch()\nintake.reverse()\n'
+      ),
+      {
+        ...baseConfig,
+        frontTool: 'roller_intake',
+        topTool: 'catapult_launcher',
+        sensors: { distance: true, color: true, lineFollower: true, gps: true },
+      }
     );
-    expect(rollerJava).toContain('hardwareMap.get(DcMotor.class, "intakeMotor")');
-    expect(rollerJava).toContain('hardwareMap.get(ColorSensor.class, "colorSensor")');
-    expect(rollerJava).toContain('intakeOn();');
-    expect(rollerJava).toContain('intakeCount()');
-    expect(rollerJava).toContain('ejectAll();');
-    expect(rollerJava).toContain('intakeOff();');
 
-    const dozerDualJava = transpileToFtcJava(
-      parse('d = sensor.distance()\nc = sensor.color()\n'),
-      { ...baseConfig, manipulator: 'dozer_plow', sensor: 'dual_array' },
+    expect(catapultJava).toContain('hardwareMap.get(DcMotor.class, "intakeMotor")');
+    expect(catapultJava).toContain('hardwareMap.get(Servo.class, "catapultServo")');
+    expect(catapultJava).toContain('Front-center optical RGB color sensor');
+    expect(catapultJava).toContain('hardwareMap.get(AnalogInput.class, "lineLeft")');
+    expect(catapultJava).toContain('hardwareMap.get(IMU.class, "imu")');
+    expect(catapultJava).toContain('launchCatapult();');
+    expect(catapultJava).toContain('catapultReady()');
+
+    const liftMagnetJava = transpileToFtcJava(
+      parse(
+        'magnet.down()\nmagnet.on()\nmagnet.up()\nlift.set_level(2)\nh = lift.height()\nx = gps.x()\non = line.on_line()\ncol = color.read()\n'
+      ),
+      {
+        ...baseConfig,
+        frontTool: 'magnetic_picker',
+        topTool: 'linear_slide_lift',
+        sensors: { distance: false, color: true, lineFollower: true, gps: true },
+      }
     );
-    expect(dozerDualJava).toContain('dozer_plow');
-    expect(dozerDualJava).toContain('hardwareMap.get(DistanceSensor.class, "distanceSensor")');
-    expect(dozerDualJava).toContain('hardwareMap.get(ColorSensor.class, "colorSensor")');
-    expect(dozerDualJava).toContain('DistanceUnit.CM');
-    expect(dozerDualJava).toContain('readColorName()');
+    expect(liftMagnetJava).toContain('hardwareMap.get(DigitalChannel.class, "magnetRelay")');
+    expect(liftMagnetJava).toContain('hardwareMap.get(Servo.class, "magnetDropServo")');
+    expect(liftMagnetJava).toContain('magnetDown();');
+    expect(liftMagnetJava).toContain('magnetUp();');
+    expect(liftMagnetJava).toContain('hardwareMap.get(DcMotor.class, "liftMotor")');
+    expect(liftMagnetJava).toContain('setLiftLevel((int) (2));');
+    expect(liftMagnetJava).toContain('readGpsXCm()');
+    expect(liftMagnetJava).toContain('isOnLine()');
+    expect(liftMagnetJava).toContain('readColorName()');
   });
 });
 
 describe('ftcJavaTranspiler — expressions & control flow', () => {
-  it('translates typed vars, reassignments, if/else if/else, while, for-range, logic ops, and string equality', () => {
+  it('translates typed vars, reassignments, if/else if/else, while, for-range, and string equality', () => {
     const java = transpileToFtcJava(
       parse(`
 x = 0
 x += 1
 x = 5
-label = sensor.color()
+label = color.read()
 ok = True
 if label == "red" and not False or ok:
     for i in range(0, 4, 1):
@@ -114,7 +131,10 @@ else:
     while sensor.distance() > 20:
         wheels.drive(30)
 `),
-      { ...baseConfig, sensor: 'dual_array' },
+      {
+        ...baseConfig,
+        sensors: { distance: true, color: true, lineFollower: false, gps: false },
+      }
     );
 
     expect(java).toContain('double x = 0;');

@@ -3,22 +3,36 @@ import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { useRobotStore } from '../../store/robotStore';
 import { useStudioStore } from '../../store/studioStore';
-import { CHASSIS_ANCHORS } from './mountGeometry';
+import {
+  CHASSIS_ANCHORS,
+  computeDistanceSensorMount,
+  getLiftCarriageMount,
+} from './mountGeometry';
 import { SnapInGroup } from './SnapInGroup';
-import { ScoutFrameMesh, TitanFrameMesh } from './ChassisParts';
+import {
+  CargoFrameMesh,
+  ScoutFrameMesh,
+  TitanFrameMesh,
+  UChannelFrameMesh,
+} from './ChassisParts';
 import {
   GripWheelsMesh,
   MecanumWheelsMesh,
+  OmniWheelsMesh,
   TankTreadsMesh,
 } from './DrivetrainParts';
 import {
+  CatapultLauncherMesh,
   DozerPlowMesh,
+  LinearSlideLiftMesh,
+  MagneticPickerMesh,
   PrecisionClawMesh,
   RollerIntakeMesh,
 } from './ManipulatorParts';
 import {
   ColorOpticalSensorMesh,
-  DualArraySensorMesh,
+  GpsLocatorSensorMesh,
+  LineFollowerSensorMesh,
   UltrasonicSensorMesh,
 } from './SensorParts';
 
@@ -88,52 +102,109 @@ export function RobotAssembly() {
 
   useFrame(({ clock }) => {
     if (upperBodyRef.current) {
-      upperBodyRef.current.position.y = Math.sin(clock.getElapsedTime() * 1.8) * 0.003;
+      upperBodyRef.current.position.y = Math.sin(clock.getElapsedTime() * 1.8) * 0.0025;
     }
   });
 
+  const hasRollerIntake = config.frontTool === 'roller_intake';
+  const isLiftCoupled =
+    config.topTool === 'linear_slide_lift' &&
+    (config.frontTool === 'servo_claw' || config.frontTool === 'magnetic_picker');
+  const liftCarriagePos = isLiftCoupled ? getLiftCarriageMount(anchors) : undefined;
+  const distanceMount = computeDistanceSensorMount(anchors, config.frontTool, config.topTool);
+
   return (
     <group>
-      {/* Grounded Drivetrain */}
+      {/* Grounded Drivetrain — exact flush contact at y = 0.000 */}
       <SnapInGroup triggerKey={slotVersions.drivetrain}>
-        {config.drivetrain === 'grip_wheels' && <GripWheelsMesh anchors={anchors} />}
-        {config.drivetrain === 'mecanum_wheels' && <MecanumWheelsMesh anchors={anchors} />}
-        {config.drivetrain === 'tank_treads' && <TankTreadsMesh anchors={anchors} />}
+        {config.drivetrain === 'grip' && <GripWheelsMesh anchors={anchors} />}
+        {config.drivetrain === 'omni' && <OmniWheelsMesh anchors={anchors} />}
+        {config.drivetrain === 'mecanum' && <MecanumWheelsMesh anchors={anchors} />}
+        {config.drivetrain === 'treads' && <TankTreadsMesh anchors={anchors} />}
       </SnapInGroup>
 
-      {/* Gently breathing upper body: Chassis + Manipulator + Sensor */}
+      {/* Gently breathing upper body: Chassis + Manipulators + Sensors */}
       <group ref={upperBodyRef}>
         <SnapInGroup triggerKey={slotVersions.chassis}>
-          {config.chassis === 'scout_frame' ? (
-            <ScoutFrameMesh anchors={anchors} />
-          ) : (
-            <TitanFrameMesh anchors={anchors} />
+          {config.chassis === 'scout' && (
+            <ScoutFrameMesh
+              anchors={anchors}
+              hasRollerIntake={hasRollerIntake}
+              topTool={config.topTool}
+            />
+          )}
+          {config.chassis === 'uchannel' && (
+            <UChannelFrameMesh
+              anchors={anchors}
+              hasRollerIntake={hasRollerIntake}
+              topTool={config.topTool}
+            />
+          )}
+          {config.chassis === 'cargo' && (
+            <CargoFrameMesh
+              anchors={anchors}
+              hasRollerIntake={hasRollerIntake}
+              topTool={config.topTool}
+            />
+          )}
+          {config.chassis === 'titan' && (
+            <TitanFrameMesh
+              anchors={anchors}
+              hasRollerIntake={hasRollerIntake}
+              topTool={config.topTool}
+            />
           )}
         </SnapInGroup>
 
-        {config.manipulator && (
-          <SnapInGroup triggerKey={slotVersions.manipulator}>
-            {config.manipulator === 'precision_claw' && (
-              <PrecisionClawMesh anchors={anchors} />
-            )}
-            {config.manipulator === 'roller_intake' && (
-              <RollerIntakeMesh anchors={anchors} />
-            )}
-            {config.manipulator === 'dozer_plow' && <DozerPlowMesh anchors={anchors} />}
-          </SnapInGroup>
-        )}
+        <SnapInGroup triggerKey={slotVersions.manipulator}>
+          {config.frontTool === 'roller_intake' && (
+            <RollerIntakeMesh anchors={anchors} topTool={config.topTool} />
+          )}
+          {config.frontTool === 'servo_claw' && (
+            <PrecisionClawMesh
+              anchors={anchors}
+              mountPosition={liftCarriagePos}
+              onLift={isLiftCoupled}
+            />
+          )}
+          {config.frontTool === 'magnetic_picker' && (
+            <MagneticPickerMesh
+              anchors={anchors}
+              mountPosition={liftCarriagePos}
+              onLift={isLiftCoupled}
+            />
+          )}
+          {config.frontTool === 'pusher_plow' && <DozerPlowMesh anchors={anchors} />}
 
-        {config.sensor && (
-          <SnapInGroup triggerKey={slotVersions.sensor}>
-            {config.sensor === 'ultrasonic' && <UltrasonicSensorMesh anchors={anchors} />}
-            {config.sensor === 'color_optical' && (
-              <ColorOpticalSensorMesh anchors={anchors} manipulator={config.manipulator} />
-            )}
-            {config.sensor === 'dual_array' && (
-              <DualArraySensorMesh anchors={anchors} manipulator={config.manipulator} />
-            )}
-          </SnapInGroup>
-        )}
+          {config.topTool === 'catapult_launcher' && (
+            <CatapultLauncherMesh anchors={anchors} />
+          )}
+          {config.topTool === 'linear_slide_lift' && (
+            <LinearSlideLiftMesh anchors={anchors} />
+          )}
+        </SnapInGroup>
+
+        <SnapInGroup triggerKey={slotVersions.sensor}>
+          {config.sensors.distance && (
+            <UltrasonicSensorMesh
+              anchors={anchors}
+              mountPos={distanceMount.position}
+              mastHeight={distanceMount.mastHeight}
+              scale={distanceMount.scale}
+            />
+          )}
+          {config.sensors.color && (
+            <ColorOpticalSensorMesh
+              anchors={anchors}
+              frontTool={config.frontTool}
+              topTool={config.topTool}
+            />
+          )}
+          {config.sensors.lineFollower && <LineFollowerSensorMesh anchors={anchors} />}
+          {config.sensors.gps && (
+            <GpsLocatorSensorMesh anchors={anchors} topTool={config.topTool} />
+          )}
+        </SnapInGroup>
       </group>
 
       {/* Visual-First floor ripple pulse on part change */}

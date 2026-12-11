@@ -21,6 +21,7 @@ import {
   isHardwareApi,
   isRobotApi,
   providersOf,
+  validateManipulatorPairing,
   type PartId,
   type RobotApi,
   type RobotConfig,
@@ -84,6 +85,20 @@ export function checkPreFlight(program: Program, config: RobotConfig): PreFlight
   const errors: PreFlightIssue[] = [];
   const usedApiSet = new Set<RobotApi>();
 
+  const pairing = validateManipulatorPairing(config);
+  if (!pairing.valid) {
+    errors.push({
+      key: 'errors.preflight.incompatiblePairing',
+      line: 1,
+      column: 1,
+      params: {
+        front: config.frontTool,
+        top: config.topTool,
+        reason: pairing.reason ?? 'incompatible',
+      },
+    });
+  }
+
   const checkArgTypes = (
     callee: string,
     args: readonly Expr[],
@@ -121,13 +136,15 @@ export function checkPreFlight(program: Program, config: RobotConfig): PreFlight
         if (isRobotApi(expr.callee)) {
           usedApiSet.add(expr.callee);
           const spec = API_SPECS[expr.callee];
-          if (expr.args.length !== spec.argTypes.length) {
+          const minArgs = spec.minArgs ?? spec.argTypes.length;
+          const maxArgs = spec.argTypes.length;
+          if (expr.args.length < minArgs || expr.args.length > maxArgs) {
             errors.push({
               key: 'errors.preflight.wrongArgCount',
               line: expr.line,
               column: expr.column,
               api: expr.callee,
-              params: { api: expr.callee, expected: spec.argTypes.length, received: expr.args.length },
+              params: { api: expr.callee, expected: maxArgs, received: expr.args.length },
             });
           } else {
             checkArgTypes(expr.callee, expr.args, spec.argTypes);

@@ -107,17 +107,24 @@ export const en = {
   },
   engine: {
     parts: {
-      scout_frame: 'Scout Frame',
-      titan_frame: 'Titan Frame',
-      grip_wheels: 'Grip Wheels',
-      mecanum_wheels: 'Mecanum Wheels',
-      tank_treads: 'Tank Treads',
-      precision_claw: 'Precision Claw',
+      scout: 'Scout Frame',
+      uchannel: 'U-Channel Frame',
+      cargo: 'Cargo Frame',
+      titan: 'Titan Frame',
+      grip: 'Grip Wheels',
+      omni: 'Omni Wheels',
+      mecanum: 'Mecanum Wheels',
+      treads: 'Tank Treads',
       roller_intake: 'Roller Intake',
-      dozer_plow: 'Dozer Plow',
-      ultrasonic: 'Distance Sensor',
-      color_optical: 'Color Sensor',
-      dual_array: 'Dual Sensor',
+      servo_claw: 'Servo Claw',
+      magnetic_picker: 'Magnetic Picker',
+      pusher_plow: 'Pusher Plow',
+      catapult_launcher: 'Catapult Launcher',
+      linear_slide_lift: 'Linear Slide Lift',
+      distance: 'Distance Sensor',
+      color: 'Color Sensor',
+      lineFollower: 'Line Follower',
+      gps: 'GPS Locator',
     },
     errors: {
       syntax: {
@@ -151,6 +158,7 @@ export const en = {
         wrongArgCount: '{api}() expects {expected} argument(s), got {received} (line {line}).',
         wrongArgType: '{api}() expects {expected}, got {actual} (line {line}).',
         undefinedVariable: 'Variable "{name}" may be used before assignment (line {line}).',
+        incompatiblePairing: 'Manipulator pairing conflict: {front} cannot pair with {top} ({reason}).',
       },
     },
   },
@@ -160,16 +168,25 @@ export const en = {
     resetBuild: 'Reset Build',
     customBuild: 'Custom Build',
     mounted: 'Mounted',
+    activeToggle: 'Active',
     mount: 'Mount',
-    noneMounted: 'None',
-    noneManipulator: 'No Tool',
-    noneManipulatorSub: 'Lighter build with no front attachment',
-    noneSensor: 'No Sensor',
-    noneSensorSub: 'Clean front deck with no sensor mast',
     copiedApi: 'Copied {api}()',
     proLabel: 'Pro',
     conLabel: 'Con',
-    partInfoLabel: 'Hardware trade-offs',
+    partInfoLabel: 'Part details',
+    mountedLoadout: 'Current Loadout',
+    noneMounted: 'None',
+    frontSlotLabel: 'Front Tool',
+    topSlotLabel: 'Top / Outtake',
+    noneFront: 'No Front Tool',
+    noneFrontSub: 'Clean front bumper with no intake or gripper',
+    noneTop: 'No Top / Outtake',
+    noneTopSub: 'Low-profile center deck with no shooter or lift',
+    topSlotLockedHint: 'Slot 2 locked: Pusher Plow uses the full front lane and cannot pair with Top tools.',
+    autoPairedNotice: 'Auto-paired {front} in Slot 1 to power {top}.',
+    clearedTopNotice: 'Cleared {top} from Slot 2 because {front} cannot feed it.',
+    sensorMultiHint: 'Toggle any combination of sensors on your robot.',
+    sensorActiveSummary: '{count} active',
     slots: {
       chassis: 'Chassis',
       drivetrain: 'Drivetrain',
@@ -177,7 +194,7 @@ export const en = {
       sensor: 'Sensor',
     },
     camera: {
-      iso: 'ISO',
+      iso: 'Iso',
       front: 'FRONT',
       top: 'TOP',
       side: 'SIDE',
@@ -186,34 +203,10 @@ export const en = {
       hint: 'Drag to orbit • Scroll to zoom',
     },
     summary: {
-      heading: 'Robot Telemetry',
-      speed: 'Speed',
-      strength: 'Strength',
-      toolLabel: 'Tool',
-      sensorLabel: 'Sensor',
+      heading: 'Python API Deck',
       unlockedApis: 'Unlocked Python APIs',
       noApis: 'Mount parts to unlock Python commands',
       passivePush: 'Passive Push Bonus',
-      speedTiers: {
-        fast: 'Fast',
-        balanced: 'Steady',
-        steady: 'Slow',
-      },
-      strengthTiers: {
-        heavy: 'Heavy',
-        armored: 'Solid',
-        agile: 'Light',
-      },
-      toolModes: {
-        precision_claw: 'Grab',
-        roller_intake: 'Intake',
-        dozer_plow: 'Push',
-      },
-      sensorModes: {
-        ultrasonic: 'Distance',
-        color_optical: 'Color',
-        dual_array: 'Dual Sensor',
-      },
     },
     visualSnapNotice: 'Snapped {part} into place',
     visualResetNotice: 'Reset to base robot',
@@ -224,67 +217,127 @@ export const en = {
       badge: 'Phase 4 Preview',
       title: '2D Simulation Arena',
       body: 'Your 3D robot blueprint is saved and ready! In Phase 4, this arena will simulate your Python code with 2D physics, missions, and live sensor rays.',
-      backToCad: 'Back to 3D CAD',
+      backToCad: 'Back to 3D CAD Garage',
     },
     partCards: {
-      scout_frame: {
-        subtitle: 'Compact, nimble frame built for quick turns',
-        pro: 'Agile, compact footprint',
-        con: 'Lower pushing force',
+      scout: {
+        typeLabel: 'Compact',
+        subtitle: 'Compact, nimble frame built for tight turns',
+        pro: 'Fastest speed, fits narrow maze gaps.',
+        con: 'Light weight, holds only 1 item.',
       },
-      titan_frame: {
+      uchannel: {
+        typeLabel: 'Standard',
+        subtitle: 'Open-center frame with balanced handling',
+        pro: 'Balanced speed and stability, holds 3 items.',
+        con: 'Medium width, average push force.',
+      },
+      cargo: {
+        typeLabel: 'High-Capacity',
+        subtitle: 'Extended-bay frame built for bulk collection',
+        pro: 'Largest bay (holds 5 items), steady straight drive.',
+        con: 'Longer body, wider turning radius.',
+      },
+      titan: {
+        typeLabel: 'Heavy',
         subtitle: 'Wide armored frame built for heavy pushing',
-        pro: 'High push stability',
-        con: 'Wider turning footprint',
+        pro: 'Strongest push force, zero drift on impact.',
+        con: 'Slowest speed, holds 2 items, wide body.',
       },
-      grip_wheels: {
-        subtitle: 'Four high-grip rubber treaded wheels for fast drives',
-        pro: 'Fastest straight speed',
-        con: 'No sideways strafing',
+      grip: {
+        typeLabel: 'Traction',
+        subtitle: 'High-friction rubber wheels for steady driving',
+        pro: 'High grip, tracks straight, hard to push sideways.',
+        con: 'Cannot strafe; slower turns.',
       },
-      mecanum_wheels: {
-        subtitle: 'Angled 45° rollers for sideways gliding and 360° turns',
-        pro: '4-way strafe agility',
-        con: 'Moderate top speed',
+      omni: {
+        typeLabel: '90° Rollers',
+        subtitle: 'Cross-roller wheels built for ultra-fast turning',
+        pro: 'Fastest pivot turns and agile cornering.',
+        con: 'Easily pushed sideways; no strafing.',
       },
-      tank_treads: {
-        subtitle: 'Continuous caterpillar tracks with no-slip traction',
-        pro: 'No-slip heavy traction',
-        con: 'Slowest travel speed',
+      mecanum: {
+        typeLabel: 'Holonomic 45°',
+        subtitle: 'Angled rollers that move and strafe any way',
+        pro: 'Unlocks sideways strafing for quick alignment.',
+        con: 'Lower traction and pushing force.',
       },
-      precision_claw: {
-        subtitle: 'Front dual-finger gripper with soft rubber pads',
-        pro: 'Precise object grabbing',
-        con: 'Holds one item at a time',
+      treads: {
+        typeLabel: 'Tracked',
+        subtitle: 'Heavy rubber tracks for maximum pushing power',
+        pro: 'Best traction and pushing torque on rough zones.',
+        con: 'Slowest top speed and turns.',
       },
       roller_intake: {
-        subtitle: 'Wide spinning drum with flexible intake paddles',
-        pro: 'Scoops multiple balls fast',
-        con: 'Cannot lift heavy blocks',
+        typeLabel: 'Front Intake',
+        subtitle: 'Spinning roller that pulls game balls inside',
+        pro: 'Fast continuous pickup; feeds the Catapult Launcher.',
+        con: 'Only collects balls, not heavy blocks.',
       },
-      dozer_plow: {
-        subtitle: 'Wide angled pusher blade for clearing heavy obstacles',
-        pro: 'Boosts pushing power',
-        con: 'Cannot grab or carry',
+      servo_claw: {
+        typeLabel: 'Front Gripper',
+        subtitle: 'Dual-finger gripper for precise object pickup',
+        pro: 'Grabs blocks or balls cleanly; pairs with Lift.',
+        con: 'Holds only 1 item at a time.',
       },
-      ultrasonic: {
-        subtitle: 'Twin transducer eyes for measuring obstacle distance',
-        pro: 'Measures wall distance',
-        con: 'Cannot read floor colors',
+      magnetic_picker: {
+        typeLabel: 'Electromagnet',
+        subtitle: 'Overhead crane magnet that drops to snap metal cubes',
+        pro: 'Lower and raise the drop rod to grab cubes cleanly; pairs with Lift.',
+        con: 'Only picks up metal cubes, not balls.',
       },
-      color_optical: {
-        subtitle: 'Cantilevered optical sensor for detecting floor colors',
-        pro: 'Detects floor colors',
-        con: 'Cannot measure wall distance',
+      pusher_plow: {
+        typeLabel: 'Passive Front',
+        subtitle: 'Angled front scoop to herd multiple objects',
+        pro: 'Zero code needed; pushes multiple items at once.',
+        con: 'Cannot lift or shoot; blocks Top slot.',
       },
-      dual_array: {
-        subtitle: 'Distance eyes plus cantilevered floor color sensor',
-        pro: 'Distance + floor color',
-        con: 'Slightly heavier mast',
+      catapult_launcher: {
+        typeLabel: 'Arc Outtake',
+        subtitle: 'Rear-mounted spring catapult that lobs up to 3 balls at once',
+        pro: 'Launches up to 3 balls in a high arc over walls and barriers.',
+        con: 'Requires Roller Intake; short reload between launches.',
+      },
+      linear_slide_lift: {
+        typeLabel: 'Vertical Elevator',
+        subtitle: 'Vertical rail that raises tools to high goals',
+        pro: 'Unlocks high-zone scoring and stacking.',
+        con: 'Requires Claw or Magnet; slows turns when raised.',
+      },
+      distance: {
+        typeLabel: 'ToF Laser',
+        subtitle: 'Measures distance to walls and obstacles ahead',
+        pro: 'Simple obstacle detection and auto-stop.',
+        con: 'Only measures straight ahead.',
+      },
+      color: {
+        typeLabel: 'Optical RGB',
+        subtitle: 'Scans close-range colors of balls and objects ahead',
+        pro: 'Identifies and sorts balls or blocks by color right in front.',
+        con: 'Short range (~10 cm); must get close to target.',
+      },
+      lineFollower: {
+        typeLabel: 'IR 3-Channel',
+        subtitle: 'Tracks dark lines on the floor for smooth pathing',
+        pro: 'Smooth line following with left/right offset data.',
+        con: 'Detects floor line contrast only, not item colors.',
+      },
+      gps: {
+        typeLabel: 'Field Positioning',
+        subtitle: 'Reports exact robot X, Y position and heading',
+        pro: 'Navigate directly to any field coordinate.',
+        con: 'Does not detect walls or dynamic obstacles.',
       },
     },
   },
 } as const;
+
+export type PartCardCopy = {
+  readonly typeLabel: string;
+  readonly subtitle: string;
+  readonly pro: string;
+  readonly con: string;
+};
 
 export type TranslationDictionary = {
   app: {
@@ -361,17 +414,24 @@ export type TranslationDictionary = {
   };
   engine: {
     parts: {
-      scout_frame: string;
-      titan_frame: string;
-      grip_wheels: string;
-      mecanum_wheels: string;
-      tank_treads: string;
-      precision_claw: string;
+      scout: string;
+      uchannel: string;
+      cargo: string;
+      titan: string;
+      grip: string;
+      omni: string;
+      mecanum: string;
+      treads: string;
       roller_intake: string;
-      dozer_plow: string;
-      ultrasonic: string;
-      color_optical: string;
-      dual_array: string;
+      servo_claw: string;
+      magnetic_picker: string;
+      pusher_plow: string;
+      catapult_launcher: string;
+      linear_slide_lift: string;
+      distance: string;
+      color: string;
+      lineFollower: string;
+      gps: string;
     };
     errors: {
       syntax: {
@@ -405,6 +465,7 @@ export type TranslationDictionary = {
         wrongArgCount: string;
         wrongArgType: string;
         undefinedVariable: string;
+        incompatiblePairing: string;
       };
     };
   };
@@ -414,16 +475,25 @@ export type TranslationDictionary = {
     resetBuild: string;
     customBuild: string;
     mounted: string;
+    activeToggle: string;
     mount: string;
-    noneMounted: string;
-    noneManipulator: string;
-    noneManipulatorSub: string;
-    noneSensor: string;
-    noneSensorSub: string;
     copiedApi: string;
     proLabel: string;
     conLabel: string;
     partInfoLabel: string;
+    mountedLoadout: string;
+    noneMounted: string;
+    frontSlotLabel: string;
+    topSlotLabel: string;
+    noneFront: string;
+    noneFrontSub: string;
+    noneTop: string;
+    noneTopSub: string;
+    topSlotLockedHint: string;
+    autoPairedNotice: string;
+    clearedTopNotice: string;
+    sensorMultiHint: string;
+    sensorActiveSummary: string;
     slots: {
       chassis: string;
       drivetrain: string;
@@ -441,33 +511,9 @@ export type TranslationDictionary = {
     };
     summary: {
       heading: string;
-      speed: string;
-      strength: string;
-      toolLabel: string;
-      sensorLabel: string;
       unlockedApis: string;
       noApis: string;
       passivePush: string;
-      speedTiers: {
-        fast: string;
-        balanced: string;
-        steady: string;
-      };
-      strengthTiers: {
-        heavy: string;
-        armored: string;
-        agile: string;
-      };
-      toolModes: {
-        precision_claw: string;
-        roller_intake: string;
-        dozer_plow: string;
-      };
-      sensorModes: {
-        ultrasonic: string;
-        color_optical: string;
-        dual_array: string;
-      };
     };
     visualSnapNotice: string;
     visualResetNotice: string;
@@ -480,17 +526,24 @@ export type TranslationDictionary = {
       backToCad: string;
     };
     partCards: {
-      scout_frame: { subtitle: string; pro: string; con: string };
-      titan_frame: { subtitle: string; pro: string; con: string };
-      grip_wheels: { subtitle: string; pro: string; con: string };
-      mecanum_wheels: { subtitle: string; pro: string; con: string };
-      tank_treads: { subtitle: string; pro: string; con: string };
-      precision_claw: { subtitle: string; pro: string; con: string };
-      roller_intake: { subtitle: string; pro: string; con: string };
-      dozer_plow: { subtitle: string; pro: string; con: string };
-      ultrasonic: { subtitle: string; pro: string; con: string };
-      color_optical: { subtitle: string; pro: string; con: string };
-      dual_array: { subtitle: string; pro: string; con: string };
+      scout: PartCardCopy;
+      uchannel: PartCardCopy;
+      cargo: PartCardCopy;
+      titan: PartCardCopy;
+      grip: PartCardCopy;
+      omni: PartCardCopy;
+      mecanum: PartCardCopy;
+      treads: PartCardCopy;
+      roller_intake: PartCardCopy;
+      servo_claw: PartCardCopy;
+      magnetic_picker: PartCardCopy;
+      pusher_plow: PartCardCopy;
+      catapult_launcher: PartCardCopy;
+      linear_slide_lift: PartCardCopy;
+      distance: PartCardCopy;
+      color: PartCardCopy;
+      lineFollower: PartCardCopy;
+      gps: PartCardCopy;
     };
   };
 };

@@ -2,29 +2,24 @@ import { create } from 'zustand';
 import {
   CATEGORY_COLORS,
   computeRobotStats,
+  DEFAULT_ROBOT_CONFIG,
   PART_SLOTS,
+  resolveFrontToolSelection,
+  resolveTopToolSelection,
   type ChassisId,
   type DrivetrainId,
-  type ManipulatorId,
+  type FrontToolId,
   type PartId,
   type PartSlot,
   type RobotConfig,
   type RobotStats,
   type SensorId,
+  type TopToolId,
 } from '../engine';
 import { playSynthCue } from '../utils/audioCue';
 import { useStudioStore } from './studioStore';
 
-/**
- * Minimal default CAD loadout so students start with a clean base robot
- * and explicitly mount manipulators & sensors from the Part Workbench.
- */
-export const BASE_CAD_CONFIG: RobotConfig = {
-  chassis: 'scout_frame',
-  drivetrain: 'grip_wheels',
-  manipulator: null,
-  sensor: null,
-};
+export const BASE_CAD_CONFIG: RobotConfig = DEFAULT_ROBOT_CONFIG;
 
 export const SLOT_COLORS: Record<PartSlot, string> = {
   chassis: '#0F766E',
@@ -57,9 +52,15 @@ export interface SnapEvent {
   readonly partId: PartId | null;
 }
 
+export interface PairingNotice {
+  readonly seq: number;
+  readonly kind: 'auto_paired' | 'cleared_top';
+  readonly frontTool: FrontToolId | 'none';
+  readonly topTool: TopToolId | 'none';
+}
+
 function triggerHardwareFeedback(kind: 'snap' | 'preset', color: string): void {
   const { soundEnabled, visualFirstMode, emitVisualCue } = useStudioStore.getState();
-  // Always emit subtle visual snap cues when sound is muted or Visual-First is active
   const showVisual = visualFirstMode || !soundEnabled;
   playSynthCue(kind, soundEnabled, showVisual);
   emitVisualCue(color);
@@ -70,40 +71,27 @@ export interface RobotState {
   stats: RobotStats;
   slotVersions: Record<PartSlot, number>;
   lastSnapEvent: SnapEvent | null;
+  pairingNotice: PairingNotice | null;
   setChassis: (id: ChassisId) => void;
   setDrivetrain: (id: DrivetrainId) => void;
-  setManipulator: (id: ManipulatorId | null) => void;
-  setSensor: (id: SensorId | null) => void;
-  setPart: (slot: PartSlot, partId: PartId | null) => void;
+  setFrontTool: (id: FrontToolId | 'none') => void;
+  setTopTool: (id: TopToolId | 'none') => void;
+  toggleSensor: (id: SensorId) => void;
+  clearPairingNotice: () => void;
   resetBuild: () => void;
 }
 
 export const useRobotStore = create<RobotState>((set, get) => ({
-  config: BASE_CAD_CONFIG,
-  stats: computeRobotStats(BASE_CAD_CONFIG),
+  config: DEFAULT_ROBOT_CONFIG,
+  stats: computeRobotStats(DEFAULT_ROBOT_CONFIG),
   slotVersions: { chassis: 0, drivetrain: 0, manipulator: 0, sensor: 0 },
   lastSnapEvent: null,
+  pairingNotice: null,
 
-  setChassis: (id) => get().setPart('chassis', id),
-  setDrivetrain: (id) => get().setPart('drivetrain', id),
-  setManipulator: (id) => get().setPart('manipulator', id),
-  setSensor: (id) => get().setPart('sensor', id),
-
-  setPart: (slot, partId) => {
+  setChassis: (id) => {
     const state = get();
-    if ((slot === 'chassis' || slot === 'drivetrain') && partId === null) {
-      return;
-    }
-    if (state.config[slot] === partId) {
-      return;
-    }
-
-    const nextConfig: RobotConfig = {
-      ...state.config,
-      [slot]: partId,
-    } as RobotConfig;
-
-    const color = SLOT_COLORS[slot];
+    if (state.config.chassis === id) return;
+    const nextConfig: RobotConfig = { ...state.config, chassis: id };
     const nextSeq = (state.lastSnapEvent?.seq ?? 0) + 1;
 
     set({
@@ -111,32 +99,164 @@ export const useRobotStore = create<RobotState>((set, get) => ({
       stats: computeRobotStats(nextConfig),
       slotVersions: {
         ...state.slotVersions,
-        [slot]: state.slotVersions[slot] + 1,
+        chassis: state.slotVersions.chassis + 1,
       },
       lastSnapEvent: {
         seq: nextSeq,
-        slot,
-        color,
-        partId,
+        slot: 'chassis',
+        color: SLOT_COLORS.chassis,
+        partId: id,
       },
     });
-
-    triggerHardwareFeedback('snap', color);
+    triggerHardwareFeedback('snap', SLOT_COLORS.chassis);
   },
+
+  setDrivetrain: (id) => {
+    const state = get();
+    if (state.config.drivetrain === id) return;
+    const nextConfig: RobotConfig = { ...state.config, drivetrain: id };
+    const nextSeq = (state.lastSnapEvent?.seq ?? 0) + 1;
+
+    set({
+      config: nextConfig,
+      stats: computeRobotStats(nextConfig),
+      slotVersions: {
+        ...state.slotVersions,
+        drivetrain: state.slotVersions.drivetrain + 1,
+      },
+      lastSnapEvent: {
+        seq: nextSeq,
+        slot: 'drivetrain',
+        color: SLOT_COLORS.drivetrain,
+        partId: id,
+      },
+    });
+    triggerHardwareFeedback('snap', SLOT_COLORS.drivetrain);
+  },
+
+  setFrontTool: (id) => {
+    const state = get();
+    if (state.config.frontTool === id) return;
+    const { config: nextConfig, clearedTop } = resolveFrontToolSelection(state.config, id);
+    const nextSeq = (state.lastSnapEvent?.seq ?? 0) + 1;
+    const nextNoticeSeq = (state.pairingNotice?.seq ?? 0) + 1;
+
+    set({
+      config: nextConfig,
+      stats: computeRobotStats(nextConfig),
+      slotVersions: {
+        ...state.slotVersions,
+        manipulator: state.slotVersions.manipulator + 1,
+      },
+      lastSnapEvent: {
+        seq: nextSeq,
+        slot: 'manipulator',
+        color: SLOT_COLORS.manipulator,
+        partId: id === 'none' ? null : id,
+      },
+      pairingNotice: clearedTop
+        ? {
+            seq: nextNoticeSeq,
+            kind: 'cleared_top',
+            frontTool: nextConfig.frontTool,
+            topTool: clearedTop,
+          }
+        : null,
+    });
+    triggerHardwareFeedback('snap', SLOT_COLORS.manipulator);
+  },
+
+  setTopTool: (id) => {
+    const state = get();
+    if (state.config.topTool === id) return;
+    const { config: nextConfig, autoPairedFront } = resolveTopToolSelection(state.config, id);
+    const nextSeq = (state.lastSnapEvent?.seq ?? 0) + 1;
+    const nextNoticeSeq = (state.pairingNotice?.seq ?? 0) + 1;
+
+    set({
+      config: nextConfig,
+      stats: computeRobotStats(nextConfig),
+      slotVersions: {
+        ...state.slotVersions,
+        manipulator: state.slotVersions.manipulator + 1,
+      },
+      lastSnapEvent: {
+        seq: nextSeq,
+        slot: 'manipulator',
+        color: SLOT_COLORS.manipulator,
+        partId: id === 'none' ? null : id,
+      },
+      pairingNotice: autoPairedFront
+        ? {
+            seq: nextNoticeSeq,
+            kind: 'auto_paired',
+            frontTool: autoPairedFront,
+            topTool: id,
+          }
+        : null,
+    });
+    triggerHardwareFeedback('snap', SLOT_COLORS.manipulator);
+  },
+
+  toggleSensor: (id) => {
+    const state = get();
+    const nextEnabled = !state.config.sensors[id];
+    const nextConfig: RobotConfig = {
+      ...state.config,
+      sensors: {
+        ...state.config.sensors,
+        [id]: nextEnabled,
+      },
+    };
+    const nextSeq = (state.lastSnapEvent?.seq ?? 0) + 1;
+
+    set({
+      config: nextConfig,
+      stats: computeRobotStats(nextConfig),
+      slotVersions: {
+        ...state.slotVersions,
+        sensor: state.slotVersions.sensor + 1,
+      },
+      lastSnapEvent: {
+        seq: nextSeq,
+        slot: 'sensor',
+        color: SLOT_COLORS.sensor,
+        partId: nextEnabled ? id : null,
+      },
+    });
+    triggerHardwareFeedback('snap', SLOT_COLORS.sensor);
+  },
+
+  clearPairingNotice: () => set({ pairingNotice: null }),
 
   resetBuild: () => {
     const state = get();
-    const nextConfig = { ...BASE_CAD_CONFIG };
+    const nextConfig: RobotConfig = {
+      ...DEFAULT_ROBOT_CONFIG,
+      sensors: { ...DEFAULT_ROBOT_CONFIG.sensors },
+    };
     const nextVersions = { ...state.slotVersions };
-    let anyChanged = false;
 
+    const changed = {
+      chassis: state.config.chassis !== nextConfig.chassis,
+      drivetrain: state.config.drivetrain !== nextConfig.drivetrain,
+      manipulator:
+        state.config.frontTool !== nextConfig.frontTool ||
+        state.config.topTool !== nextConfig.topTool,
+      sensor:
+        state.config.sensors.distance !== nextConfig.sensors.distance ||
+        state.config.sensors.color !== nextConfig.sensors.color ||
+        state.config.sensors.lineFollower !== nextConfig.sensors.lineFollower ||
+        state.config.sensors.gps !== nextConfig.sensors.gps,
+    };
+
+    let anyChanged = false;
     for (const slot of PART_SLOTS) {
-      if (state.config[slot] !== nextConfig[slot]) {
+      if (changed[slot]) {
         nextVersions[slot] += 1;
         anyChanged = true;
       }
     }
-
     if (!anyChanged) {
       for (const slot of PART_SLOTS) {
         nextVersions[slot] += 1;
@@ -150,6 +270,7 @@ export const useRobotStore = create<RobotState>((set, get) => ({
       config: nextConfig,
       stats: computeRobotStats(nextConfig),
       slotVersions: nextVersions,
+      pairingNotice: null,
       lastSnapEvent: {
         seq: nextSeq,
         slot: 'all',

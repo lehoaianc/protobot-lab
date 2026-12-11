@@ -491,3 +491,117 @@ export function SingleTankTreadPreviewMesh() {
     </group>
   );
 }
+
+// ── OMNI WHEELS (90-DEGREE CROSS ROLLERS) ───────────────────────────────────
+
+const OMNI_ROLLER_ANGLES = Array.from({ length: 10 }, (_, idx) => (idx / 10) * Math.PI * 2);
+
+function OmniWheelUnit({
+  position,
+  side,
+  wheelRef,
+}: {
+  position: [number, number, number];
+  side: -1 | 1;
+  wheelRef: (el: THREE.Group | null) => void;
+}) {
+  return (
+    <group position={position}>
+      <mesh position={[-side * 0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.04, 0.04, 0.24, 14]} />
+        <meshStandardMaterial color={CAD_COLORS.silverMetal} roughness={0.28} metalness={0.78} envMapIntensity={1.0} />
+      </mesh>
+
+      <group ref={wheelRef}>
+        {/* Dual brushed aluminum rim plates */}
+        {([-0.058, 0.058] as const).map((rx, idx) => (
+          <mesh key={idx} position={[rx, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.25, 0.25, 0.026, 22]} />
+            <meshStandardMaterial color={CAD_COLORS.silverMetal} roughness={0.28} metalness={0.78} envMapIntensity={1.0} />
+          </mesh>
+        ))}
+
+        {/* Satin blue anodized inner hub */}
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.175, 0.175, 0.16, 20]} />
+          <meshStandardMaterial color={CAD_COLORS.movementBlue} roughness={0.3} metalness={0.28} />
+        </mesh>
+
+        {/* 10 perpendicular 90-degree matte rubber cross rollers on sunny yellow pins */}
+        {OMNI_ROLLER_ANGLES.map((angle, idx) => (
+          <group
+            key={idx}
+            position={[0, Math.cos(angle) * 0.265, Math.sin(angle) * 0.265]}
+            rotation={[angle, 0, 0]}
+          >
+            <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+              <capsuleGeometry args={[0.055, 0.06, 6, 12]} />
+              <meshStandardMaterial color={CAD_COLORS.rubberTread} roughness={0.86} metalness={0.02} envMapIntensity={0.55} />
+            </mesh>
+            <mesh rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.016, 0.016, 0.17, 10]} />
+              <meshStandardMaterial color={CAD_COLORS.sunnyYellow} roughness={0.34} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Brushed outer hub cap */}
+        <mesh position={[side * 0.088, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.062, 0.062, 0.026, 16]} />
+          <meshStandardMaterial color={CAD_COLORS.silverMetal} roughness={0.28} metalness={0.78} envMapIntensity={1.0} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+export function OmniWheelsMesh({ anchors }: { anchors: ChassisAnchors }) {
+  const wheelRefs = useRef<(THREE.Group | null)[]>([]);
+  const wheelPositions: readonly { pos: [number, number, number]; side: -1 | 1 }[] = [
+    { pos: [-anchors.wheelX, 0.32, anchors.wheelZ], side: -1 },
+    { pos: [anchors.wheelX, 0.32, anchors.wheelZ], side: 1 },
+    { pos: [-anchors.wheelX, 0.32, -anchors.wheelZ], side: -1 },
+    { pos: [anchors.wheelX, 0.32, -anchors.wheelZ], side: 1 },
+  ];
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    for (const wheel of wheelRefs.current) {
+      if (wheel) wheel.rotation.x += dt * 0.65;
+    }
+  });
+
+  return (
+    <group>
+      {wheelPositions.map((wp, index) => (
+        <OmniWheelUnit
+          key={index}
+          position={wp.pos}
+          side={wp.side}
+          wheelRef={(el) => {
+            wheelRefs.current[index] = el;
+          }}
+        />
+      ))}
+    </group>
+  );
+}
+
+export function SingleOmniWheelPreviewMesh() {
+  const wheelRef = useRef<THREE.Group | null>(null);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    if (wheelRef.current) wheelRef.current.rotation.x += dt * 0.7;
+  });
+
+  return (
+    <OmniWheelUnit
+      position={[0, 0, 0]}
+      side={1}
+      wheelRef={(el) => {
+        wheelRef.current = el;
+      }}
+    />
+  );
+}

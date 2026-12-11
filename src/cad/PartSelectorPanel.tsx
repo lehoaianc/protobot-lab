@@ -1,7 +1,21 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Check } from 'lucide-react';
-import { PART_SLOTS, partsInSlot, type PartId, type PartSlot } from '../engine';
+import { Check, Lock } from 'lucide-react';
+import {
+  CHASSIS_IDS,
+  DRIVETRAIN_IDS,
+  enabledSensorIds,
+  FRONT_TOOL_IDS,
+  isTopSlotLocked,
+  PART_SLOTS,
+  SENSOR_IDS,
+  TOP_TOOL_IDS,
+  type FrontToolId,
+  type PartId,
+  type PartSlot,
+  type SensorId,
+  type TopToolId,
+} from '../engine';
 import { getTranslations } from '../i18n';
 import {
   SLOT_BEVELS,
@@ -19,10 +33,21 @@ interface PopoverState {
   readonly top: number;
 }
 
+type ManipulatorSubTab = 'front' | 'top';
+
 export function PartSelectorPanel() {
   const { locale, soundEnabled, visualFirstMode } = useStudioStore();
-  const { config, setPart } = useRobotStore();
+  const {
+    config,
+    setChassis,
+    setDrivetrain,
+    setFrontTool,
+    setTopTool,
+    toggleSensor,
+  } = useRobotStore();
+
   const [activeSlot, setActiveSlot] = useState<PartSlot>('drivetrain');
+  const [manipTab, setManipTab] = useState<ManipulatorSubTab>('front');
   const [hoveredPartId, setHoveredPartId] = useState<PartId | null>(null);
   const [openPopover, setOpenPopover] = useState<PopoverState | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -30,9 +55,7 @@ export function PartSelectorPanel() {
   const t = getTranslations(locale);
   const activeColor = SLOT_COLORS[activeSlot];
   const activePastel = SLOT_PASTELS[activeSlot];
-  const slotParts = partsInSlot(activeSlot);
-  const selectedId = config[activeSlot];
-  const isOptionalSlot = activeSlot === 'manipulator' || activeSlot === 'sensor';
+  const topLocked = isTopSlotLocked(config.frontTool);
 
   useEffect(() => {
     if (!openPopover) return;
@@ -65,6 +88,13 @@ export function PartSelectorPanel() {
     playSynthCue('click', soundEnabled, visualFirstMode);
   };
 
+  const handleSelectManipTab = (tab: ManipulatorSubTab) => {
+    setManipTab(tab);
+    setHoveredPartId(null);
+    setOpenPopover(null);
+    playSynthCue('click', soundEnabled, visualFirstMode);
+  };
+
   const handleTogglePopover = (
     e: MouseEvent<HTMLButtonElement>,
     partId: PartId
@@ -89,16 +119,215 @@ export function PartSelectorPanel() {
     playSynthCue('click', soundEnabled, visualFirstMode);
   };
 
-  const handleCardKeyDown = (
-    e: KeyboardEvent<HTMLDivElement>,
-    slot: PartSlot,
-    partId: PartId | null
-  ) => {
+  const handleCardKeyDown = (e: KeyboardEvent<HTMLDivElement>, action: () => void) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      setPart(slot, partId);
+      action();
     }
   };
+
+  const getSlotSummary = (slot: PartSlot): string => {
+    switch (slot) {
+      case 'chassis':
+        return t.engine.parts[config.chassis];
+      case 'drivetrain':
+        return t.engine.parts[config.drivetrain];
+      case 'manipulator': {
+        const front =
+          config.frontTool !== 'none' ? t.engine.parts[config.frontTool] : null;
+        const top =
+          config.topTool !== 'none' ? t.engine.parts[config.topTool] : null;
+        if (front && top) return `${front} + ${top}`;
+        return front ?? top ?? t.cad.noneMounted;
+      }
+      case 'sensor': {
+        const active = enabledSensorIds(config.sensors);
+        if (active.length === 0) return t.cad.noneMounted;
+        if (active.length <= 2) {
+          return active.map((id) => t.engine.parts[id]).join(', ');
+        }
+        return t.cad.sensorActiveSummary.replace('{count}', String(active.length));
+      }
+    }
+  };
+
+  const renderPartCard = ({
+    partId,
+    isMounted,
+    onSelect,
+    disabled = false,
+  }: {
+    partId: PartId;
+    isMounted: boolean;
+    onSelect: () => void;
+    disabled?: boolean;
+  }) => {
+    const isInfoOpen = openPopover?.partId === partId;
+    const cardCopy = t.cad.partCards[partId];
+    const partName = t.engine.parts[partId];
+
+    return (
+      <div
+        key={partId}
+        data-part-card
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-pressed={isMounted}
+        aria-disabled={disabled}
+        onClick={() => {
+          if (!disabled) onSelect();
+        }}
+        onKeyDown={(e) => {
+          if (!disabled) handleCardKeyDown(e, onSelect);
+        }}
+        onMouseEnter={() => {
+          if (!disabled) setHoveredPartId(partId);
+        }}
+        onMouseLeave={() => setHoveredPartId((cur) => (cur === partId ? null : cur))}
+        style={
+          isMounted
+            ? {
+                borderColor: activeColor,
+                boxShadow: `0 8px 20px -10px ${activeColor}66`,
+              }
+            : undefined
+        }
+        className={`relative w-full text-left rounded-2xl overflow-hidden transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
+          disabled
+            ? 'opacity-55 cursor-not-allowed bg-[#E8F1EE] border border-[#C4DCD6]'
+            : isMounted
+              ? 'cursor-pointer hover:-translate-y-0.5 active:translate-y-0 bg-[#F6FAF8] border-2 border-b-[4px] hover:shadow-[0_12px_24px_-10px_rgba(19,42,39,0.20)]'
+              : 'cursor-pointer hover:-translate-y-0.5 active:translate-y-0 bg-[#F6FAF8] hover:bg-white border border-[#C4DCD6] border-b-[3px] border-b-[#A6C9C1] hover:border-[#0F766E]/55 hover:shadow-[0_8px_18px_-8px_rgba(15,118,110,0.16)]'
+        }`}
+      >
+        {/* Category Left Indicator Bar when Selected */}
+        {isMounted && (
+          <span
+            className="absolute inset-y-0 left-0 w-[3.5px]"
+            style={{ backgroundColor: activeColor }}
+            aria-hidden="true"
+          />
+        )}
+
+        <div
+          className="p-3.5 pl-4 flex items-center gap-3.5"
+          style={
+            isMounted
+              ? {
+                  background: `linear-gradient(180deg, ${activePastel.bg} 0%, #F6FAF8 65%)`,
+                }
+              : undefined
+          }
+        >
+          {/* Live 72x72 Rotating 3D Preview Stage */}
+          <PartPreview3D
+            partId={partId}
+            hovered={hoveredPartId === partId}
+            accentColor={activeColor}
+          />
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              {/* Part Name + Crisp Brand-Teal (!) Info Button */}
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h3 className="font-heading text-[15px] sm:text-base font-extrabold text-[#132A27] leading-snug truncate">
+                  {partName}
+                </h3>
+                <button
+                  type="button"
+                  data-part-info-btn
+                  aria-label={`${t.cad.partInfoLabel}: ${partName}`}
+                  aria-expanded={isInfoOpen}
+                  onClick={(e) => handleTogglePopover(e, partId)}
+                  className={`w-5 h-5 shrink-0 rounded-full border font-code text-[11px] font-extrabold inline-flex items-center justify-center cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
+                    isInfoOpen
+                      ? 'bg-[#0F766E] text-white border-[#0F766E] ring-2 ring-[#0F766E]/25'
+                      : 'bg-[#E3F3F0] border-[#8FC7BE] text-[#0F766E] hover:bg-[#0F766E] hover:text-white hover:border-[#0F766E]'
+                  }`}
+                >
+                  !
+                </button>
+              </div>
+
+              {/* Show ONLY Verified Emerald Mounted Pill on Active Card */}
+              {isMounted && (
+                <span className="inline-flex items-center gap-1 bg-[#16A34A] text-white rounded-full px-2.5 py-0.5 text-xs font-bold shrink-0 shadow-2xs">
+                  <Check className="w-3 h-3" aria-hidden="true" />
+                  {t.cad.mounted}
+                </span>
+              )}
+            </div>
+
+            <p className="text-[13px] font-medium text-[#3F5B56] leading-snug mt-1">
+              {cardCopy.subtitle}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderNoneCard = ({
+    label,
+    sub,
+    isMounted,
+    onSelect,
+  }: {
+    label: string;
+    sub: string;
+    isMounted: boolean;
+    onSelect: () => void;
+  }) => (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={isMounted}
+      onClick={onSelect}
+      onKeyDown={(e) => handleCardKeyDown(e, onSelect)}
+      style={
+        isMounted
+          ? {
+              borderColor: activeColor,
+              boxShadow: `0 8px 20px -10px ${activeColor}55`,
+            }
+          : undefined
+      }
+      className={`relative w-full text-left rounded-2xl overflow-hidden cursor-pointer transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
+        isMounted
+          ? 'bg-[#F6FAF8] border-2 border-dashed border-b-[4px] hover:shadow-[0_12px_24px_-10px_rgba(19,42,39,0.18)]'
+          : 'bg-[#E8F1EE] hover:bg-[#F6FAF8] border border-dashed border-[#B4D0C9] border-b-[3px] hover:border-[#0F766E]/55 hover:shadow-[0_8px_18px_-8px_rgba(15,118,110,0.14)]'
+      }`}
+    >
+      {isMounted && (
+        <span
+          className="absolute inset-y-0 left-0 w-[3.5px]"
+          style={{ backgroundColor: activeColor }}
+          aria-hidden="true"
+        />
+      )}
+
+      <div className="p-3.5 pl-4 flex items-center gap-3.5">
+        <PartPreview3D partId="none" hovered={false} accentColor={activeColor} />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-heading text-[15px] font-extrabold text-[#132A27]">
+              {label}
+            </span>
+            {isMounted && (
+              <span className="inline-flex items-center gap-1 bg-[#16A34A] text-white rounded-full px-2.5 py-0.5 text-xs font-bold shrink-0">
+                <Check className="w-3 h-3" aria-hidden="true" />
+                {t.cad.mounted}
+              </span>
+            )}
+          </div>
+          <p className="text-[13px] font-medium text-[#3F5B56] leading-snug mt-0.5">
+            {sub}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 
   const openPopoverCopy = openPopover ? t.cad.partCards[openPopover.partId] : null;
   const openPopoverTitle = openPopover ? t.engine.parts[openPopover.partId] : null;
@@ -132,10 +361,7 @@ export function PartSelectorPanel() {
             const isSelected = slot === activeSlot;
             const color = SLOT_COLORS[slot];
             const bevel = SLOT_BEVELS[slot];
-            const mountedPartId = config[slot];
-            const mountedLabel = mountedPartId
-              ? t.engine.parts[mountedPartId]
-              : t.cad.noneMounted;
+            const mountedLabel = getSlotSummary(slot);
 
             return (
               <button
@@ -180,6 +406,52 @@ export function PartSelectorPanel() {
             );
           })}
         </div>
+
+        {/* Compact Front Tool / Top Outtake Switch inside Manipulator Tab */}
+        {activeSlot === 'manipulator' && (
+          <div className="px-4 sm:px-5 pb-3 space-y-2">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#C6DBD5] border border-[#A6C9C1]">
+              <button
+                type="button"
+                onClick={() => handleSelectManipTab('front')}
+                className={`px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                  manipTab === 'front'
+                    ? 'bg-[#F6FAF8] text-[#132A27] shadow-xs border border-[#B4D0C9]'
+                    : 'text-[#3F5B56] hover:text-[#132A27]'
+                }`}
+              >
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#EA580C]">
+                  {t.cad.frontSlotLabel}
+                </span>
+                <span className="block text-xs font-bold truncate">
+                  {config.frontTool === 'none'
+                    ? t.cad.noneMounted
+                    : t.engine.parts[config.frontTool]}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectManipTab('top')}
+                className={`px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                  manipTab === 'top'
+                    ? 'bg-[#F6FAF8] text-[#132A27] shadow-xs border border-[#B4D0C9]'
+                    : 'text-[#3F5B56] hover:text-[#132A27]'
+                }`}
+              >
+                <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#EA580C]">
+                  {topLocked && <Lock className="w-3 h-3" aria-hidden="true" />}
+                  <span>{t.cad.topSlotLabel}</span>
+                </span>
+                <span className="block text-xs font-bold truncate">
+                  {config.topTool === 'none'
+                    ? t.cad.noneMounted
+                    : t.engine.parts[config.topTool]}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Roomy Scrollable Part Cards */}
@@ -189,164 +461,78 @@ export function PartSelectorPanel() {
         }}
         className="flex-1 overflow-y-auto hw-scrollbar p-4 space-y-3 bg-[#DDEBE7]"
       >
-        {slotParts.map((part) => {
-          const isMounted = selectedId === part.id;
-          const isInfoOpen = openPopover?.partId === part.id;
-          const cardCopy = t.cad.partCards[part.id];
-          const partName = t.engine.parts[part.id];
+        {activeSlot === 'chassis' &&
+          CHASSIS_IDS.map((chassisId) =>
+            renderPartCard({
+              partId: chassisId,
+              isMounted: config.chassis === chassisId,
+              onSelect: () => setChassis(chassisId),
+            })
+          )}
 
-          return (
-            <div
-              key={part.id}
-              data-part-card
-              role="button"
-              tabIndex={0}
-              aria-pressed={isMounted}
-              onClick={() => setPart(activeSlot, part.id as PartId)}
-              onKeyDown={(e) => handleCardKeyDown(e, activeSlot, part.id as PartId)}
-              onMouseEnter={() => setHoveredPartId(part.id)}
-              onMouseLeave={() => setHoveredPartId((cur) => (cur === part.id ? null : cur))}
-              style={
-                isMounted
-                  ? {
-                      borderColor: activeColor,
-                      boxShadow: `0 8px 20px -10px ${activeColor}66`,
-                    }
-                  : undefined
-              }
-              className={`relative w-full text-left rounded-2xl overflow-hidden cursor-pointer transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
-                isMounted
-                  ? 'bg-[#F6FAF8] border-2 border-b-[4px] hover:shadow-[0_12px_24px_-10px_rgba(19,42,39,0.20)]'
-                  : 'bg-[#F6FAF8] hover:bg-white border border-[#C4DCD6] border-b-[3px] border-b-[#A6C9C1] hover:border-[#0F766E]/55 hover:shadow-[0_8px_18px_-8px_rgba(15,118,110,0.16)]'
-              }`}
-            >
-              {/* Category Left Indicator Bar when Selected */}
-              {isMounted && (
-                <span
-                  className="absolute inset-y-0 left-0 w-[3.5px]"
-                  style={{ backgroundColor: activeColor }}
-                  aria-hidden="true"
-                />
-              )}
+        {activeSlot === 'drivetrain' &&
+          DRIVETRAIN_IDS.map((driveId) =>
+            renderPartCard({
+              partId: driveId,
+              isMounted: config.drivetrain === driveId,
+              onSelect: () => setDrivetrain(driveId),
+            })
+          )}
 
-              <div
-                className="p-3.5 pl-4 flex items-center gap-3.5"
-                style={
-                  isMounted
-                    ? {
-                        background: `linear-gradient(180deg, ${activePastel.bg} 0%, #F6FAF8 65%)`,
-                      }
-                    : undefined
-                }
-              >
-                {/* Live 72x72 Rotating 3D Preview Stage */}
-                <PartPreview3D
-                  partId={part.id}
-                  hovered={hoveredPartId === part.id}
-                  accentColor={activeColor}
-                />
+        {activeSlot === 'manipulator' && manipTab === 'front' && (
+          <>
+            {FRONT_TOOL_IDS.map((frontId: FrontToolId) =>
+              renderPartCard({
+                partId: frontId,
+                isMounted: config.frontTool === frontId,
+                onSelect: () => setFrontTool(frontId),
+              })
+            )}
+            {renderNoneCard({
+              label: t.cad.noneFront,
+              sub: t.cad.noneFrontSub,
+              isMounted: config.frontTool === 'none',
+              onSelect: () => setFrontTool('none'),
+            })}
+          </>
+        )}
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    {/* Part Name + Crisp Brand-Teal (!) Info Button */}
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <h3 className="font-heading text-[15px] sm:text-base font-extrabold text-[#132A27] leading-snug truncate">
-                        {partName}
-                      </h3>
-                      <button
-                        type="button"
-                        data-part-info-btn
-                        aria-label={`${t.cad.partInfoLabel}: ${partName}`}
-                        aria-expanded={isInfoOpen}
-                        onClick={(e) => handleTogglePopover(e, part.id)}
-                        className={`w-5 h-5 shrink-0 rounded-full border font-code text-[11px] font-extrabold inline-flex items-center justify-center cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
-                          isInfoOpen
-                            ? 'bg-[#0F766E] text-white border-[#0F766E] ring-2 ring-[#0F766E]/25'
-                            : 'bg-[#E3F3F0] border-[#8FC7BE] text-[#0F766E] hover:bg-[#0F766E] hover:text-white hover:border-[#0F766E]'
-                        }`}
-                      >
-                        !
-                      </button>
-                    </div>
-
-                    {/* Show ONLY Verified Emerald Mounted Pill on Active Card */}
-                    {isMounted && (
-                      <span className="inline-flex items-center gap-1 bg-[#16A34A] text-white rounded-full px-2.5 py-0.5 text-xs font-bold shrink-0 shadow-2xs">
-                        <Check className="w-3 h-3" aria-hidden="true" />
-                        {t.cad.mounted}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="text-[13px] font-medium text-[#3F5B56] leading-snug mt-1">
-                    {cardCopy.subtitle}
-                  </p>
-                </div>
+        {activeSlot === 'manipulator' && manipTab === 'top' && (
+          <>
+            {topLocked && (
+              <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-[#FFF7ED] border border-[#FDBA74] text-[#9A3412] text-xs font-bold">
+                <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#EA580C]" aria-hidden="true" />
+                <span>{t.cad.topSlotLockedHint}</span>
               </div>
-            </div>
-          );
-        })}
-
-        {/* Optional Unmount Card for Manipulator & Sensor */}
-        {isOptionalSlot && (
-          <div
-            role="button"
-            tabIndex={0}
-            aria-pressed={selectedId === null}
-            onClick={() => setPart(activeSlot, null)}
-            onKeyDown={(e) => handleCardKeyDown(e, activeSlot, null)}
-            style={
-              selectedId === null
-                ? {
-                    borderColor: activeColor,
-                    boxShadow: `0 8px 20px -10px ${activeColor}55`,
-                  }
-                : undefined
-            }
-            className={`relative w-full text-left rounded-2xl overflow-hidden cursor-pointer transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
-              selectedId === null
-                ? 'bg-[#F6FAF8] border-2 border-dashed border-b-[4px] hover:shadow-[0_12px_24px_-10px_rgba(19,42,39,0.18)]'
-                : 'bg-[#E8F1EE] hover:bg-[#F6FAF8] border border-dashed border-[#B4D0C9] border-b-[3px] hover:border-[#0F766E]/55 hover:shadow-[0_8px_18px_-8px_rgba(15,118,110,0.14)]'
-            }`}
-          >
-            {selectedId === null && (
-              <span
-                className="absolute inset-y-0 left-0 w-[3.5px]"
-                style={{ backgroundColor: activeColor }}
-                aria-hidden="true"
-              />
             )}
 
-            <div className="p-3.5 pl-4 flex items-center gap-3.5">
-              <PartPreview3D
-                partId="none"
-                hovered={false}
-                accentColor={activeColor}
-              />
+            {TOP_TOOL_IDS.map((topId: TopToolId) =>
+              renderPartCard({
+                partId: topId,
+                isMounted: config.topTool === topId,
+                disabled: topLocked,
+                onSelect: () => setTopTool(topId),
+              })
+            )}
 
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-heading text-[15px] font-extrabold text-[#132A27]">
-                    {activeSlot === 'manipulator'
-                      ? t.cad.noneManipulator
-                      : t.cad.noneSensor}
-                  </span>
-                  {selectedId === null && (
-                    <span className="inline-flex items-center gap-1 bg-[#16A34A] text-white rounded-full px-2.5 py-0.5 text-xs font-bold shrink-0">
-                      <Check className="w-3 h-3" aria-hidden="true" />
-                      {t.cad.mounted}
-                    </span>
-                  )}
-                </div>
-                <p className="text-[13px] font-medium text-[#3F5B56] leading-snug mt-0.5">
-                  {activeSlot === 'manipulator'
-                    ? t.cad.noneManipulatorSub
-                    : t.cad.noneSensorSub}
-                </p>
-              </div>
-            </div>
-          </div>
+            {!topLocked &&
+              renderNoneCard({
+                label: t.cad.noneTop,
+                sub: t.cad.noneTopSub,
+                isMounted: config.topTool === 'none',
+                onSelect: () => setTopTool('none'),
+              })}
+          </>
         )}
+
+        {activeSlot === 'sensor' &&
+          SENSOR_IDS.map((sensorId: SensorId) =>
+            renderPartCard({
+              partId: sensorId,
+              isMounted: config.sensors[sensorId],
+              onSelect: () => toggleSensor(sensorId),
+            })
+          )}
       </div>
 
       {/* Slim Bottom Mask Lip (z-20 clips scrolled 3D previews cleanly) */}
